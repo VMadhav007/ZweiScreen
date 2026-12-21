@@ -13,7 +13,7 @@ The editor listens only on PC loopback port 8766. Only the bridge port 8765 is f
 
 ### Dock buttons
 
-Select **Dock** and click a button. Choose a **Button action** from desktop shortcuts, playback controls or ZweiScreen pages and tools. Drag one button onto another to swap them, or use **Swap with position** to reach a different row. The preview shows twelve positions at a time. Use **Next** and **Previous** to see more. On a keyboard, focus a button and use Shift with an arrow key to swap it with a neighbor.
+Select **Dock** and click a button. Choose a **Button action** from desktop shortcuts, playback controls or ZweiScreen pages and tools. Drag one button onto another to swap them, or use **Swap with position** to reach a different row. Scroll inside the Dock preview with a mouse wheel, trackpad or touch gesture. **Next** and **Previous** move three rows at a time. On a keyboard, focus a button and use Shift with an arrow key to swap it with a neighbor.
 
 **Clear** leaves a gap. **Add button** selects a free position. Choose an action, save the layout and tap **Refresh** on the phone. The reset arrow beside **Dock button** returns to automatic ordering. These changes only affect the Dock page.
 

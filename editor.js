@@ -290,13 +290,11 @@ function swapDock(from,to) {
     [slots[from],slots[to]]=[slots[to],slots[from]];
   });
 }
-function renderDock(scene) {
+function renderDock(scene,scrollTop) {
   const slots=dockSlots();
   const count=Math.min(256,Math.max(12,Math.ceil(slots.length/12)*12));
   const pos=selected>=0 && selected<count ? selected : 0;
-  const start=Math.floor(pos/12)*12;
-  const end=Math.min(start+12,count);
-  for(let i=start;i<end;i++) {
+  for(let i=0;i<count;i++) {
     const name=slots[i]||"";
     const key=button(scene,"",()=>dockSelect(i));
     key.className="appKey"+(name?"":" empty");
@@ -342,22 +340,43 @@ function renderDock(scene) {
     $("dockAction").focus();
   };
   $("dockHelp").textContent="Button "+(pos+1)+" · "+(page().dock?"Custom order. Reset to use the automatic Dock.":"Automatic order. Select a button to change its action.");
-  $("previewNote").textContent="Buttons "+(start+1)+"–"+end+" of "+count;
   const hint=$("hint");
-  if(count>12) button(hint,"Previous",()=>dockSelect(start-12)).disabled=start===0;
-  hint.append(element("span","","Drag to swap buttons or select one to change its action."));
-  if(count>12) button(hint,"Next",()=>dockSelect(end)).disabled=end>=count;
+  const previous=count>12 ? button(hint,"Previous",()=>shiftRows(-3)) : null;
+  hint.append(element("span","",count>12
+    ? "Scroll inside the Dock for more buttons. Drag to swap."
+    : "Drag to swap buttons or select one to change its action."));
+  const next=count>12 ? button(hint,"Next",()=>shiftRows(3)) : null;
+  function shiftRows(rows) {
+    const step=scene.children[4].offsetTop-scene.children[0].offsetTop;
+    scene.scrollTop+=rows*step;
+    updateRange();
+  }
+  function updateRange() {
+    if(!scene.isConnected) return;
+    const step=scene.children[4].offsetTop-scene.children[0].offsetTop;
+    const start=Math.round(scene.scrollTop/Math.max(step,1))*4;
+    $("previewNote").textContent="Buttons "+(start+1)+"–"+Math.min(start+12,count)+" of "+count;
+    if(previous) previous.disabled=scene.scrollTop<=1;
+    if(next) next.disabled=scene.scrollTop+scene.clientHeight>=scene.scrollHeight-1;
+  }
+  scene.onscroll=updateRange;
+  scene.scrollTop=scrollTop;
+  const key=scene.children[pos];
+  const frame=scene.getBoundingClientRect(), rect=key.getBoundingClientRect();
+  if(rect.top<frame.top-1) scene.scrollTop+=rect.top-frame.top;
+  else if(rect.bottom>frame.bottom+1) scene.scrollTop+=rect.bottom-frame.bottom;
+  updateRange();
   button(hint,"Edit button",()=>{
     if(document.body.classList.contains("expanded")) $("expand").click();
     $("dockSettings").scrollIntoView({block:"center"});
     $("dockAction").focus({preventScroll:true});
   }).className="editWidget";
 }
-function preview(p) {
+function preview(p,dockScroll) {
   const scene=element("div","native "+p.type.toLowerCase());
   $("canvas").append(scene);
   if(p.type==="Dock") {
-    renderDock(scene);
+    renderDock(scene,dockScroll);
   } else if(p.type==="Clock") {
     const face=element("canvas","faceArt");
     face.id="facePreview";face.width=1320;face.height=600;
@@ -719,6 +738,7 @@ function render() {
   const selecting = $("inspector").hidden && !!tile();
   $("inspector").hidden = !tile();
   if(selecting) document.querySelector(".properties").scrollTop=0;
+  const dockScroll=$("canvas").querySelector(".native.dock")?.scrollTop || 0;
   for (const id of ["pages","nav","canvas"]) $(id).replaceChildren();
   deck.pages.forEach((item,i) => {
     const b = button($("pages"),"",() => select(i));
@@ -747,7 +767,7 @@ function render() {
   const canvas = $("canvas");
   $("hint").replaceChildren(icon("info"));
   if (!grid) {
-    preview(p);
+    preview(p,dockScroll);
     if(p.type!=="Dock") {
       $("hint").append(element("span","",p.type==="Clock"?"Preview only. Save your settings, then tap Refresh on the phone.":"Built-in pages have fixed controls."));
       button($("hint"),"Create a custom grid",addGrid);
