@@ -1,8 +1,9 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const colors = {Mint:"#56d6ad", Blue:"#78acff", Coral:"#ff8276", Gold:"#ffc665"};
+const colors = {Dock:"#fa6b50", Mint:"#56d6ad", Blue:"#78acff", Coral:"#ff8276", Gold:"#ffc665"};
 const sample = {Time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false}),Date:new Date().toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}),CPU:"34%",RAM:"61%","Now playing":"Track title"};
 let config, deck, saved, index = 0, selected = -1, drag;
+let stagedMedia, mediaRequest;
 const past = [], future = [];
 const paths = {
   Dock:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -48,7 +49,9 @@ function icon(name) {
   const svg=document.createElementNS(ns,"svg"), path=document.createElementNS(ns,"path");
   svg.setAttribute("viewBox","0 0 24 24");
   svg.setAttribute("aria-hidden","true");
-  const key=({"Task Manager":"Metrics",Time:"Clock","Now playing":"Music"})[name] || name;
+  name=name.replace(/^Open /,"");
+  if(name.startsWith("Monitor: ")) name="Monitor";
+  const key=({Stopwatch:"Clock",Alarm:"Clock",Pomodoro:"Clock","Media library":"Files","Task Manager":"Metrics",Time:"Clock","Now playing":"Music"})[name] || name;
   path.setAttribute("d",Object.hasOwn(paths,key) ? paths[key] : paths.Dock);
   svg.append(path);
   return svg;
@@ -130,7 +133,7 @@ function fits(t, ignore = -1) {
 function place(data, x, y) {
   const i = data.tile ?? -1;
   const t = i >= 0 ? {...page().tiles[i]} :
-    {action:data.action, label:"", w:1,h:1,color:"Mint"};
+    {action:data.action, label:"", w:1,h:1,color:"Dock"};
   const spots = Array.from({length:18},(_,j) => ({x:j%6,y:Math.floor(j/6)}));
   const pos = x === undefined ? spots.find(p => fits({...t,...p},i)) : {x,y};
   if (!pos || !fits({...t,...pos},i)) return message("That widget needs more free space.",true);
@@ -157,7 +160,99 @@ function addPage(copy) {
   $("name").select();
   if(matchMedia("(max-width:960px)").matches) $("name").scrollIntoView({block:"center"});
 }
-const inks=["#b9a3ff","#62b8ff","#57dfde","#ffd277","#62e699","#a0abff","#ff99b6","#74c7ff","#ffd58a","#ff8585","#c5a2ff","#c1d2ea"];
+// The phone draws these same 12-by-12 glyphs in Patterns.kt.
+const glyphNames = {
+  "Terminal": "terminal",
+  "VS Code": "code",
+  "Browser": "globe",
+  "Files": "folder",
+  "Spotify": "music",
+  "Discord": "message-circle",
+  "Snip": "scissors",
+  "Task Manager": "activity",
+  "Mute": "volume-x",
+  "Screen Off": "monitor",
+  "Lock": "lock",
+  "Settings": "sliders",
+  "Notepad": "file-text",
+  "TextEdit": "edit-3",
+  "Calculator": "hash",
+  "Wi-Fi": "wifi",
+  "Bluetooth": "bluetooth",
+  "Crunchyroll": "crunchyroll",
+  "JioHotstar": "hotstar",
+  "Open Music": "music",
+  "Open Clock": "clock",
+  "Open Monitor": "monitor",
+  "Open Media": "play",
+  "Media": "play",
+  "Media library": "folder",
+  "Alarm": "bell",
+  "Stopwatch": "stopwatch",
+  "Pomodoro": "hourglass",
+  "Previous": "skip-back",
+  "Next": "skip-forward",
+  "Play / Pause": "play",
+  "Monitor: Standard": "display-spark",
+  "Monitor: FPS1": "crosshair",
+  "Monitor: FPS2": "target-lock",
+  "Monitor: Racing": "checkered-flag",
+  "Monitor: RTS": "chess-rook",
+  "Monitor: Game 1": "arcade-ship",
+  "Monitor: Game 2": "gamepad",
+  "Monitor: Custom FPS2": "calibration"
+};
+const glyphs = {
+  "crunchyroll": "....#####.....#######....####........###...###...##...#####.##...#########...#######.##...#####..###...###....####.........######.......####....",
+  "hotstar": "........#...........#......#...###........#####......#######..#...#####......#.###......#...#......#....#.....#..#.......#..#..........#........",
+  "stopwatch": "................####.........##.#......######.....##....##....#..#...#....#..##..#....#......#....##....##.....######...........................",
+  "hourglass": "..............########.....#....#......##..##.......####.........##..........##.........####.......#....#......#.##.#.....########..............",
+  "display-spark": ".............##########..#........#..#...#....#..#...#....#..#.#####..#..#...#....#..#...#....#..##########......##........######...............",
+  "crosshair": ".................##..........##..........##..................###.##.###..###.##.###..................##..........##..........##.................",
+  "target-lock": ".............###....###..#........#..#...##...#.....#..#.......#.##.#......#.##.#.......#..#.....#...##...#..#........#..###....###.............",
+  "checkered-flag": "..............#########...###..##.#...###..##.#...#..##..##...#..##..##...#########...#...........#...........#..........###....................",
+  "chess-rook": "..............##.##.##....##.##.##....########.....######.......####........####........####.......######.....########...##########.............",
+  "arcade-ship": ".................##..........##.........####........#..#.....#..####..#..##########..##########..#.##..##.#.....####.........##.................",
+  "gamepad": "...........................######.....##....##...#..#.....#..#.###..#.#..#..#....##..#.##..##.#..##......##.....................................",
+  "calibration": "..............#...#...#..###..#...#..###..#...#...#...#..###..#...#..###..#...#...#...#..###..#...#..###..#...#...#...#...#...#...#.............",
+  "terminal": ".............##########..#........#..#.#......#..#..#.....#..#...#....#..#..#.....#..#.#..###.#..#........#..##########.........................",
+  "code": "...................#........#..#.......#...#.#....#...#...#..#....#....#..#...#...#....#.#...#......##..#........#..........#...................",
+  "globe": "................####......##.#..##....#.#..#.#...#..#..#..#..##########..#..#..#..#...#.#..#.#....##..#.##......####............................",
+  "folder": ".........................####........#...######..#........#..########.#..#.......##..#.......##..#.......##..#########..........................",
+  "music": "...........................#####.....##.....##............#....####.......#....##............#.....####............##...........................",
+  "message-circle": "..............########...#........#..#........#..#..#..#..#..#........#..#..####..#..#........#...#####.##........##............................",
+  "scissors": ".....................##.........##....##...##....#..#.##......####...........##.......####.......#..#.##......##...##...........##..............",
+  "activity": ".............##########..#........#..#......#.#..#.....#..#..#.#..#...#..##.##....#..#........#..#........#..##########.........................",
+  "volume-x": ".................#..........##.......###.#.#..#..#...#..##...#...#..##...###.#.#..#.....##...........#..........................................",
+  "monitor": ".............##########..#......#.#..#.....#..#..#....#...#..#...#....#..#..#.....#..##########......##........######...........................",
+  "lock": "................####.......#....#......#....#.....########....#......#....#..##..#....#..##..#....#......#....########..........................",
+  "sliders": "...............##........##..######....##..........................##....######..##........##..................##........##..######....##.......",
+  "hash": "..............########....#......#....#.####.#....#......#....########....#......#....#.#..#.#....#......#....#.#..#.#....########..............",
+  "grid": ".............####..####..#..#..#..#..#..#..#..#..####..####..........................####..####..#..#..#..#..#..#..#..#..####..####.............",
+  "clock": "............................####.......#....#.....#...#..#....#...#..#....#...##.#....#......#.....#....#.......####............................",
+  "bluetooth": ".............................#...........##........#.#.#........###..........#.#........###........#.#.#.........##.............................",
+  "wifi": "............................####......##....##..................####.......#....#....................##.........................................",
+  "bell": ".............................##.........#..#........#..#........#..#.......#....#.....########.......##.........................................",
+  "skip-back": ".......................................#...#.......#..##.......#.###.......#.###.......#..##.......#...#........................................",
+  "skip-forward": "........................................#...#.......##..#.......###.#.......###.#.......##..#.......#...#.......................................",
+  "play": "........................................#...........###.........#####.......#####.......###.........#...........................................",
+  "file-text": "..............######......#....##.....#....###....#......#....#.####.#....#......#....#.####.#....#......#....#.###..#....########..............",
+  "edit-3": "..............######......#....##.....#....###....#......#....#.####.#....#......#....#.####.#....#......#....#.###..#....########.............."
+};
+function dockIcon(action) {
+  const svg=icon("Dock"), path=svg.firstChild;
+  svg.setAttribute("viewBox","0 0 12 12");
+  svg.classList.add("pixelIcon");
+  const pattern=glyphs[glyphNames[action]] || glyphs.grid;
+  path.setAttribute("d",Array.from(pattern,(c,i)=>c==="#" ? "M"+i%12+" "+Math.floor(i/12)+"h1v1h-1z" : "").join(""));
+  return svg;
+}
+function dockInk(action, x, y) {
+  if(action==="Spotify") return "#1ed760";
+  if(action==="Crunchyroll") return "#ff782b";
+  return (x+y)%2 ? "#a4a4a0" : "#fa6b50";
+}
+const titleOf = action => action.replace(/^Monitor: /,"");
 function element(tag,cls,text) {
   const node=document.createElement(tag);
   node.className=cls;
@@ -170,13 +265,16 @@ function preview(p) {
   if(p.type==="Dock") {
     for(const [i,name] of [...Object.keys(config.added),...config.shortcuts].slice(0,12).entries()) {
       const key=element("div","appKey");
-      key.style.setProperty("--ink",inks[i]);
-      key.append(icon(name),element("span","",name));
+      key.style.setProperty("--ink",dockInk(name,i%4,Math.floor(i/4)));
+      key.append(dockIcon(name),element("span","",name));
       scene.append(key);
     }
   } else if(p.type==="Clock") {
-    scene.append(element("span","date",new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})),
-      element("b","time",new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false})));
+    const face=element("canvas","faceArt");
+    face.id="facePreview";face.width=1320;face.height=600;
+    scene.append(face);
+    scheduleClock();
+    document.fonts.ready.then(()=>drawClock());
   } else if(p.type==="Music") {
     const record=element("div","record"), song=element("div","song");
     const controls=element("div","playback");
@@ -195,6 +293,68 @@ function preview(p) {
     }
   }
 }
+function chooseGroup(name) {
+  for(const b of $("categories").children) b.setAttribute("aria-pressed",String(b.textContent===name));
+  $("choices").replaceChildren();
+  for(const action of config.groups[name]) {
+    const b=button($("choices"),titleOf(action),()=>place({action}));
+    b.prepend(dockIcon(action==="Now playing"?"Open Music":action));
+    draggable(b,{action});
+  }
+  $("description").textContent=({
+    Media:"Media fits your tile. Swipe up or down on the phone to browse, or tap to add and remove files.",
+    Monitor:"Choose a preset to apply it with one tap. You can change it in widget settings.",
+    Clock:"Add a live time or date, or jump straight to a clock tool.",
+    Music:"Swipe the cover right for next, left for previous. Tap Now playing to play or pause, or Open Music for the player.",
+    Metrics:"Live readings appear when the phone is connected."
+  })[name];
+}
+$("preset").onchange=e=>edit(()=>{ tile().action=e.target.value; });
+$("manageMedia").onclick=()=>{ $("artKind").value="media"; $("openArt").click(); };
+
+function addHandle(button,t,i,corner) {
+  const grip=element("span","resize "+corner);
+  grip.title="Drag to resize";
+  button.append(grip);
+  grip.onpointerdown=e=>{
+    if(e.button!==0 || !e.isPrimary) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const canvas=$("canvas"), style=getComputedStyle(canvas);
+    const dx=(canvas.clientWidth+parseFloat(style.columnGap))/6;
+    const dy=(canvas.clientHeight+parseFloat(style.rowGap))/3;
+    const west=corner.endsWith("w"), north=corner.startsWith("n");
+    const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
+    let next=t;
+    button.draggable=false;
+    button.classList.add("resizing");
+    grip.setPointerCapture(e.pointerId);
+    grip.onpointermove=event=>{
+      const sx=Math.round((event.clientX-e.clientX)/dx), sy=Math.round((event.clientY-e.clientY)/dy);
+      const x=west?clamp(t.x+sx,0,t.x+t.w-1):t.x;
+      const y=north?clamp(t.y+sy,0,t.y+t.h-1):t.y;
+      const w=west?t.x+t.w-x:clamp(t.w+sx,1,6-x);
+      const h=north?t.y+t.h-y:clamp(t.h+sy,1,3-y);
+      const candidate={...t,x,y,w,h};
+      const valid=fits(candidate,i);
+      button.classList.toggle("blocked",!valid);
+      if(!valid) return;
+      next=candidate;
+      button.style.gridArea=[y+1,x+1,y+h+1,x+w+1].join("/");
+      $("previewNote").textContent=w+" × "+h+" cells";
+    };
+    function finish(commit) {
+      grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null;
+      if(!button.isConnected) return;
+      if(commit && ["x","y","w","h"].some(k=>next[k]!==t[k]))
+        edit(()=>{ selected=i; page().tiles[i]=next; });
+      else { selected=i; render(); }
+    }
+    grip.onpointerup=()=>finish(true);
+    grip.onpointercancel=grip.onlostpointercapture=()=>finish(false);
+  };
+}
+
 function libraryTab(shortcuts) {
   $("shortcutTab").setAttribute("aria-pressed",String(shortcuts));
   $("widgetTab").setAttribute("aria-pressed",String(!shortcuts));
@@ -243,12 +403,129 @@ document.addEventListener("keydown",e=>{
     place({tile:selected},tile().x+(key==="arrowright")-(key==="arrowleft"),tile().y+(key==="arrowdown")-(key==="arrowup"));
   }
 });
-for(const [name,hex] of Object.entries(colors)) {
-  const swatch=button($("swatches"),"",()=>{ $("color").value=name; $("color").dispatchEvent(new Event("change")); });
-  swatch.title=name;
-  swatch.setAttribute("aria-label",name);
-  swatch.style.setProperty("--swatch",hex);
+const clockDefault = {face:"World map",color:"#ffc35a",brightness:100,military:false,seconds:true};
+const clockConfig = () => deck.clock || clockDefault;
+const tileInk = t => t.color==="Dock" ? dockInk(t.action,t.x,t.y) : (colors[t.color] || t.color);
+let world, clockTimer;
+function drawClock(settings=clockConfig()) {
+  const canvas=$("facePreview");
+  if(!canvas) return;
+  const {face,color,military,seconds,brightness}=settings;
+  const ctx=canvas.getContext("2d"), now=new Date(), hr=now.getHours();
+  const two=n=>String(n).padStart(2,"0");
+  const hh=military?two(hr):String(hr%12||12), mm=two(now.getMinutes()), ss=two(now.getSeconds());
+  const period=military?"":hr<12?"AM":"PM";
+  const time=hh+":"+mm;
+  canvas.style.opacity=brightness/100;
+  canvas.setAttribute("aria-label",face+" · "+time+" "+period);
+  ctx.setTransform(2,0,0,2,0,0);
+  ctx.clearRect(0,0,660,300);
+  function label(value,x,y,size,ink=color,font="Geist",width=620) {
+    ctx.fillStyle=ink;ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="600 "+size+"px "+font;
+    ctx.fillText(value,x,y,width);
+  }
+  function line(x,y,x2,y2,ink,w) {
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);
+    ctx.lineWidth=w;ctx.strokeStyle=ink;ctx.lineCap="round";ctx.stroke();
+  }
+  const date=now.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}).toUpperCase();
+  if(face==="World map") {
+    if(!world) world=fetch("/clock-world").then(r=>r.text()).then(data=>{
+      world=data.trim().split("\n");drawClock();
+    }).catch(()=>{world=[];});
+    if(Array.isArray(world)) {
+      world.forEach((row,y)=>{
+        for(let x=0;x<row.length;x++) if(row[x]==="1"){
+          ctx.fillStyle=Math.cos((x/120+now.getUTCHours()/24)*Math.PI*2)>0?"#c6cdd8":"#545b67";
+          ctx.fillRect(88+x*4.53,22+y*4.4,3,3);
+        }
+      });
+    }
+    label(time,93,228,37,color,"Geist",157);
+    label([seconds?ss+" SEC":"",period].join(" "),93,261,14,"white");
+  } else if(face==="Flip") {
+    const parts=[two(Number(hh)),mm];if(seconds) parts.push(ss);
+    const w=seconds?194:243;
+    parts.forEach((v,i)=>{
+      const x=330+(i-(parts.length-1)/2)*(w+12);
+      ctx.fillStyle="#1c1c1c";ctx.beginPath();ctx.roundRect(x-w/2,36,w,199,11);ctx.fill();
+      label(v,x,140,149,color,"Geist",w-16);line(x-w/2,135,x+w/2,135,"black",3);
+    });
+    label(date+"   "+period,330,266,15,"white");
+  } else if(face==="Kubeon") {
+    label(two(Number(hh))+":"+mm,330,160,213,color,"Kubeon, monospace",638);
+  } else {
+    const analog=face==="Analog";
+    if(analog||seconds) for(let k=0;k<60;k++){
+      const angle=k*Math.PI/30, u=Math.sin(angle),v=-Math.cos(angle);
+      const r=analog?Math.min(319/Math.abs(u),138/Math.abs(v)):1/Math.max(Math.abs(u),Math.abs(v));
+      const x=u*r*(analog?1:319),y=v*r*(analog?1:138);
+      const length=analog&&k%5===0?36:13;
+      line(330+x,150+y,330+x-x*length/Math.hypot(x,y),150+y-y*length/Math.hypot(x,y),
+        analog?"#898989":k<now.getSeconds()?color:"#535353",k%5===0?3:2);
+    }
+    if(analog) {
+      for(const [v,x,y] of [["12",330,55],["3",595,150],["6",330,245],["9",65,150]]) label(v,x,y,26);
+      function hand(turns,len,w) {
+        line(330,150,330+len*Math.sin(turns*2*Math.PI),150-len*Math.cos(turns*2*Math.PI),color,w);
+      }
+      hand((hr+now.getMinutes()/60)/12,70,9);hand(now.getMinutes()/60,123,7);
+      if(seconds) hand(now.getSeconds()/60,138,2);
+    } else {
+      label(date,330,59,18,"white");label(time,330,155,135);label(period,330,239,16,"white");
+    }
+  }
 }
+function applyClock(change) {
+  edit(()=>{deck.clock={...clockConfig(),...change};});
+}
+function clockPanel() {
+  const c=clockConfig();
+  $("clockFace").value=c.face;
+  $("clockColor").value=$("clockHex").value=c.color;
+  $("brightness").value=c.brightness;
+  $("percent").textContent=c.brightness+"%";
+  for(const key of ["military","seconds"]) $(key).checked=c[key];
+  $("seconds").disabled=c.face==="Kubeon";
+  $("military").disabled=c.face==="Analog";
+  $("usePreview").hidden=!!deck.clock;
+  $("phoneClock").disabled=!deck.clock;
+  $("clockSource").textContent=deck.clock?"Save and refresh to apply. Reset to leave future changes to the phone.":"Using phone settings. Change a control to apply this preview.";
+}
+$("usePreview").onclick=()=>applyClock({});
+$("phoneClock").onclick=()=>edit(()=>{delete deck.clock;});
+$("clockFace").onchange=e=>applyClock({face:e.target.value});
+for(const name of ["military","seconds"]) $(name).onchange=e=>applyClock({[name]:e.target.checked});
+$("brightness").oninput=e=>{
+  $("percent").textContent=e.target.value+"%";
+  drawClock({...clockConfig(),brightness:+e.target.value});
+};
+$("brightness").onchange=e=>applyClock({brightness:+e.target.value});
+function picker(id,hexId,previewColor,commit) {
+  const color=$(id), hex=$(hexId);
+  color.oninput=()=>{hex.value=color.value;previewColor(color.value);};
+  color.onchange=()=>commit(color.value);
+  hex.onchange=()=>{
+    const value=hex.value.trim().replace(/^#?/,"#");
+    if(!/^#[0-9a-f]{6}$/i.test(value)) {
+      hex.value=color.value;message("Enter six hex digits, for example #FA6B50.",true);return;
+    }
+    commit(value.toLowerCase());
+  };
+}
+picker("clockColor","clockHex",color=>drawClock({...clockConfig(),color}),color=>applyClock({color}));
+picker("color","colorHex",color=>document.querySelector(".tile.selected")?.style.setProperty("--ink",color),
+  color=>edit(()=>{tile().color=color;}));
+$("autoColor").onclick=()=>edit(()=>{tile().color="Dock";});
+function scheduleClock() {
+  clearInterval(clockTimer);
+  if(!document.hidden && $("facePreview")) {
+    drawClock();
+    clockTimer=setInterval(()=>drawClock(),clockConfig().seconds && clockConfig().face!=="Kubeon"?1000:60000);
+  }
+}
+document.addEventListener("visibilitychange",scheduleClock);
 let noticeTimer;
 function toast(text,error=false) {
   clearTimeout(noticeTimer);
@@ -259,6 +536,9 @@ function toast(text,error=false) {
 }
 
 function render() {
+  clearInterval(clockTimer);
+  $("clockSettings").hidden=page().type!=="Clock";
+  if(page().type==="Clock") clockPanel();
   const p = page(), grid = p.type === "Grid";
 
   $("count").textContent=deck.pages.filter(p=>p.visible).length+" / 8";
@@ -307,10 +587,10 @@ function render() {
   $("hint").replaceChildren(icon("info"));
   if (!grid) {
     preview(p);
-    $("hint").append(element("span","","Built-in pages have fixed controls."));
+    $("hint").append(element("span","",p.type==="Clock"?"Preview only. Save your settings, then tap Refresh on the phone.":"Built-in pages have fixed controls."));
     button($("hint"),"Create a custom grid",addGrid);
   } else {
-    $("hint").append(element("span","",tile()?"Move with arrow keys or select an empty cell. Esc to deselect.":"Click a widget below or drag it onto the grid."));
+    $("hint").append(element("span","",tile()?"Drag a corner to resize. Move with arrow keys or drag the tile.":"Click a widget below or drag it onto the grid."));
     for (let j=0;j<18;j++) {
       const cell = document.createElement("button");
       const x = j%6, y = Math.floor(j/6);
@@ -327,9 +607,10 @@ function render() {
           top.append(element("h2","","Add widget"));
           button(top,"Close",()=>pick.close());
           pick.append(top);
-          for (const actions of [config.widgets,[...Object.keys(config.added),...config.shortcuts]]) {
+          for (const [name,actions] of Object.entries({...config.groups,"Desktop shortcuts":[...Object.keys(config.added),...config.shortcuts]})) {
+            pick.append(element("h3","",name));
             const group=element("div","palette");
-            for(const action of actions) button(group,action,()=>{pick.close();place({action},x,y);}).prepend(icon(action));
+            for(const action of actions) button(group,titleOf(action),()=>{pick.close();place({action},x,y);}).prepend(icon(action));
             pick.append(group);
           }
           pick.showModal();
@@ -339,27 +620,52 @@ function render() {
       canvas.append(cell);
     }
     p.tiles.forEach((t,i) => {
-      const b = button(canvas,t.label || t.action,() => { selected = i; render(); });
+      const b = button(canvas,"",() => { selected = i; render(); });
+      b.append(element("span","tileLabel",t.label || titleOf(t.action).replace(/^Open /,"")));
+      b.setAttribute("aria-label",t.label || t.action);
       b.className = "tile"+(selected === i ? " selected" : "");
       b.style.gridArea = [t.y+1,t.x+1,t.y+t.h+1,t.x+t.w+1].join("/");
-      b.style.setProperty("--accent",colors[t.color]);
+      b.style.setProperty("--ink",tileInk(t));
       const val = document.createElement("b");
-      if(["Time","Date","CPU","RAM","Now playing"].includes(t.action)) val.textContent=sample[t.action];
-      else val.append(icon(t.action));
+      if(Object.hasOwn(sample,t.action)) {
+        val.textContent=sample[t.action];
+        if(t.action==="Date" && t.w===1) {
+          val.textContent=new Date().toLocaleDateString(undefined,{day:"numeric",month:"short"});
+          val.className="compactDate";
+        }
+      }
+      else val.append(dockIcon(t.action));
       for(let y=t.y;y<t.y+t.h;y++) for(let x=t.x;x<t.x+t.w;x++) canvas.children[y*6+x].hidden=true;
       b.prepend(val);
+      if(["Open Music","Now playing"].includes(t.action)) {
+        b.classList.add("albumTile");
+        val.replaceChildren(dockIcon("Play / Pause"));
+        b.title="Swipe right for next track, left for previous.";
+        b.querySelector(".tileLabel").textContent=t.label || (t.action==="Now playing"?"Now playing":"Music");
+      }
+      if(t.action==="Media") {
+        b.classList.add("mediaTile");
+        b.title="Swipe on your phone to browse. Tap to manage files.";
+        previewMedia(b);
+      }
       draggable(b,{tile:i});
+      for(const corner of ["nw","ne","sw","se"]) addHandle(b,t,i,corner);
     });
     if (tile()) {
+      $("presetRow").hidden = !tile().action.startsWith("Monitor: ");
+      $("preset").value = tile().action;
+      $("manageMedia").hidden = !["Media","Media library"].includes(tile().action);
       $("action").replaceChildren(icon(tile().action),document.createTextNode(tile().action));
       button($("hint"),"Edit widget",() => {
         if (document.body.classList.contains("expanded")) $("expand").click();
         $("inspector").scrollIntoView({block:"start"});
         $("label").focus({preventScroll:true});
       }).className="editWidget";
-      for(const swatch of $("swatches").children) swatch.setAttribute("aria-pressed",String(swatch.title===tile().color));
+      $("color").value=$("colorHex").value=tileInk(tile());
+      $("autoColor").disabled=tile().color==="Dock";
+      $("tileColorRow").hidden=tile().action==="Media";
       $("label").placeholder = tile().action;
-      for (const key of ["w","h","label","color"]) $(key).value = tile()[key];
+      for (const key of ["w","h","label"]) $(key).value = tile()[key];
     }
   }
   $("status").className=dirty()?"pending":"";
@@ -388,7 +694,7 @@ $("visible").onchange = e => {
 };
 $("name").onchange = e => edit(() => page().name = e.target.value.trim() || page().type);
 $("deleteTile").onclick = () => edit(() => { page().tiles.splice(selected,1); selected = -1; });
-for (const k of ["w","h","color","label"]) {
+for (const k of ["w","h","label"]) {
   for (let n=1;n<=({w:6,h:3}[k] || 0);n++) $(k).add(new Option(n,n));
   $(k).onchange = e => {
     const val = ["w","h"].includes(k) ? +e.target.value : e.target.value;
@@ -432,9 +738,18 @@ $("file").onchange = async e => {
 window.onbeforeunload = e => { if (deck && dirty()) { e.preventDefault(); e.returnValue = ""; } };
 request().then(data => {
   config = data;
+  for(const name of data.faces) $("clockFace").add(new Option(name,name));
   deck = data.layout;
   saved = JSON.stringify(deck);
-  for (const id of ["widgets","shortcuts"]) for (const action of data[id]) {
+  for(const action of data.groups.Monitor.filter(a=>a.startsWith("Monitor: ")))
+    $("preset").add(new Option(titleOf(action),action));
+  for(const name of Object.keys(data.groups)) {
+    const tab=button($("categories"),name,()=>chooseGroup(name));
+    tab.prepend(icon(name));
+  }
+  chooseGroup("Music");
+  for (const action of data.shortcuts) {
+    const id="shortcuts";
     const b = button($(id),action,() => place({action}));
     b.prepend(icon(action));
     draggable(b,{action});
@@ -608,7 +923,30 @@ function showWallpaper(item, label) {
   wall.append(view);
   view.src = item.source === "still" ? "/wallpaper/"+id : "/preview/"+id+(video ? "#t=0.01" : "");
 }
+function stagedItem(data) {
+  return data.items.find(item=>item.id===data.active.media?.id) ||
+    data.items.find(item=>item.targets.media) || null;
+}
+async function previewMedia(button) {
+  if(stagedMedia===undefined) {
+    mediaRequest ??= request(undefined,false,"/art").then(stagedItem).catch(()=>null);
+    const result=await mediaRequest;
+    if(stagedMedia===undefined) stagedMedia=result;
+  }
+  if(!button.isConnected) return;
+  button.querySelector(".mediaPreview")?.remove();
+  if(!stagedMedia) return;
+  const video=stagedMedia.mime==="video/mp4";
+  const preview=element(video?"video":"img","mediaPreview");
+  if(video) { preview.muted=true; preview.preload="metadata"; preview.playsInline=true; }
+  else preview.alt="";
+  preview.onerror=()=>preview.remove();
+  preview.src="/preview/"+stagedMedia.id+(video?"#t=0.01":"");
+  button.prepend(preview);
+}
 function showCollection(data) {
+  stagedMedia=stagedItem(data);
+  document.querySelectorAll(".mediaTile").forEach(previewMedia);
   releasePreviews();
   const label = kind => {
     const selected = data.active[kind];

@@ -85,7 +85,13 @@ class TransportTests(unittest.TestCase):
             Thread(target=web.serve_forever, daemon=True).start()
             stack.callback(web.shutdown)
             layout = json.loads(json.dumps(deck_layout.DEFAULT))
-            layout["pages"][0]["name"] = "From editor"
+            layout["clock"] = dict(face="Analog", color="#efac15", military=False, seconds=True, brightness=75)
+            layout["pages"].insert(0, dict(type="Grid", name="From editor", visible=True, tiles=[
+                dict(x=0, y=0, w=3, h=3, action="Media", label="", color="Dock"),
+                dict(x=3, y=0, w=2, h=1, action="Monitor: Custom FPS2", label="", color="Dock"),
+                dict(x=3, y=1, w=2, h=1, action="Stopwatch", label="", color="Dock"),
+                dict(x=3, y=2, w=2, h=1, action="Open Music", label="", color="#F13266"),
+            ]))
             editor = HTTPConnection(*web.server_address, timeout=3)
             editor.request("POST", "/layout", json.dumps(layout), {
                 "Origin": f"http://127.0.0.1:{web.server_port}", "X-Zwei-Editor": "1"})

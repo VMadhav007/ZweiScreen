@@ -1,6 +1,14 @@
 package deck
 
 import android.app.*
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color as Ink
+import org.json.JSONObject
 import android.content.Intent
 import android.graphics.*
 import android.os.*
@@ -8,6 +16,7 @@ import android.view.*
 import androidx.datastore.preferences.core.*
 import java.io.File
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 /** Debug-only. All synthetic input stays within this instrumentation's own QA activity. */
 class DeviceChecks : Instrumentation() {
@@ -22,6 +31,16 @@ class DeviceChecks : Instrumentation() {
     override fun onStart() {
         val report = Bundle()
         try {
+            if (args.getString("album") == "true") {
+                checkAlbum(report)
+                finish(-1, report)
+                return
+            }
+            if (args.getString("widgets") == "true") {
+                checkWidgets(report)
+                finish(-1, report)
+                return
+            }
             runBlocking {
                 val usb = Bridge()
                 check(usb.get("/connection").rows("shortcuts").isNotEmpty())
@@ -92,6 +111,100 @@ class DeviceChecks : Instrumentation() {
             report.putString("failure", e.stackTraceToString().take(1200))
         }
         finish(if (report.containsKey("failure")) 0 else -1, report)
+    }
+
+    private fun checkAlbum(report: Bundle) {
+        check(targetContext.packageName.endsWith(".qa"))
+        val received = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(23, 44, 89))
+        val paint = Paint().apply { color = Color.rgb(255, 152, 65) }
+        canvas.drawCircle(200f, 180f, 95f, paint)
+        val bytes = java.io.ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, bytes)
+        val data = JSONObject().put("title", "Test track").put("artist", "ZweiScreen QA")
+            .put("status", "Playing").put("previous", true).put("next", true).put("toggle", true)
+            .put("art", "data:image/jpeg;base64," + android.util.Base64.encodeToString(bytes.toByteArray(), 2))
+        screen = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        runOnMainSync {
+            (screen as MainActivity).setContent {
+                CompositionLocalProvider(Active provides true) {
+                    HorizontalPager(rememberPagerState(1) { 3 }) { page ->
+                        if (page == 1) Box(M.fillMaxSize(), Alignment.Center) {
+                            Box(M.fillMaxSize(.6f)) {
+                                AlbumTile(data, Ink(0xffff6644), "", false, false) { received.add(it) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        sleep(1800)
+        val w = screen.window.decorView.width
+        val y = screen.window.decorView.height / 2
+        capture("album")
+        swipe(w/3, y, w*2/3, y)
+        swipe(w*2/3, y, w/3, y)
+        tap(w/2, y)
+        check(received.toList() == listOf("Next", "Previous", "Pause")) { received.toString() }
+        report.putString("album", received.toString())
+    }
+
+    // Run only in the isolated .qa app. Use two synthetic images, never phone media.
+    private fun checkWidgets(report: Bundle) {
+        check(targetContext.packageName.endsWith(".qa"))
+        val ids = listOf("itest_wide.png", "itest_tall.png")
+        val dir = File(targetContext.filesDir, "art").also { it.mkdirs() }
+        ids.forEachIndexed { i, id ->
+            val image = Bitmap.createBitmap(if (i == 0) 320 else 100, 180, Bitmap.Config.ARGB_8888)
+            image.eraseColor(if (i == 0) Color.CYAN else Color.YELLOW)
+            File(dir, id).outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            image.recycle()
+        }
+        val layout = """{"version":1,"pages":[{"type":"Grid","name":"Custom","visible":true,"tiles":[
+            {"action":"Media","label":"","color":"Dock","x":0,"y":0,"w":3,"h":3},
+            {"action":"Stopwatch","label":"","color":"Dock","x":3,"y":0,"w":1,"h":1},
+            {"action":"Open Music","label":"","color":"Dock","x":4,"y":0,"w":1,"h":1},
+            {"action":"Open Monitor","label":"","color":"Dock","x":5,"y":0,"w":1,"h":1},
+            {"action":"Open Media","label":"","color":"Dock","x":3,"y":1,"w":2,"h":1},
+            {"action":"Media library","label":"","color":"Dock","x":5,"y":1,"w":1,"h":1},
+            {"action":"Terminal","label":"","color":"Dock","x":3,"y":2,"w":1,"h":1},
+            {"action":"Browser","label":"","color":"Dock","x":4,"y":2,"w":1,"h":1},
+            {"action":"Date","label":"","color":"Dock","x":5,"y":2,"w":1,"h":1}
+        ]},{"type":"Media","name":"Media","visible":true,"tiles":[]}]}"""
+        runBlocking {
+            targetContext.store.edit { p ->
+                p[stringPreferencesKey("deckLayout")] = layout
+                p[stringPreferencesKey("mediaItems")] = ids.joinToString("|")
+                p[stringPreferencesKey("media")] = ids.first()
+            }
+        }
+        screen = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        sleep(2200)
+        val w = screen.window.decorView.width
+        val h = screen.window.decorView.height
+        fun selected() = runBlocking { targetContext.store.data.first()[stringPreferencesKey("media")] }
+        capture("widgets")
+        swipe(w/4, h*2/3, w/4, h/4)
+        capture("tall")
+        check(selected() == ids.last()) { "Swipe up did not select the second image" }
+        tap(w/4, h/2)
+        capture("library")
+        runOnMainSync { (screen as MainActivity).onBackPressedDispatcher.onBackPressed() }
+        sleep(400)
+        tap(w*2/3, h/2)
+        capture("normal-media")
+        check(selected() == ids.last()) { "Opening Media lost the tile selection" }
+        runOnMainSync { (screen as MainActivity).onBackPressedDispatcher.onBackPressed() }
+        sleep(650)
+        swipe(w/4, h/4, w/4, h*2/3)
+        check(selected() == ids.first()) { "Swipe down did not restore the first image" }
+        tap(w*7/12, h/4)
+        capture("stopwatch")
+        report.putString("widgets", "Shared selection and both swipe directions passed")
     }
 
     fun sleep(ms: Long) = SystemClock.sleep(ms)

@@ -14,10 +14,10 @@ Turn a spare Android phone into a control deck for Linux and Windows. The Androi
 
 ## Installation
 
-Download both files from [ZweiScreen 1.3.0](https://github.com/VMadhav007/ZweiScreen/releases/tag/v1.3.0).
+Use the matching Android and desktop files for 1.5.0. [Customize your clock, swipe through tracks and resize widgets](docs/editor.md#custom-widgets).
 
-1. **Phone** — Install the [Android APK](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.3.0/ZweiScreen-1.3.0.apk) on Android 10 or later. In **Developer options**, enable **USB debugging**.
-2. **PC** — Extract the [desktop ZIP](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.3.0/ZweiScreen-Bridge-1.3.0.zip) to a folder you’ll keep. Follow the Windows or Linux instructions below.
+1. **Phone** — Install [ZweiScreen-1.5.0.apk](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.5.0/ZweiScreen-1.5.0.apk) on Android 10 or later. In **Developer options**, enable **USB debugging**.
+2. **PC** — Extract [ZweiScreen-Bridge-1.5.0.zip](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.5.0/ZweiScreen-Bridge-1.5.0.zip) to a folder you’ll keep. Follow the Windows or Linux instructions below.
 3. **Pair once** — Connect the phone with a USB data cable, accept the debugging prompt and open ZweiScreen. Unplug to switch to Wi-Fi. Plug it back in to use USB.
 
 ### Windows 10 or 11

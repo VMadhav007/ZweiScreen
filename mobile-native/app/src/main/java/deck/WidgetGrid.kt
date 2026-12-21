@@ -1,6 +1,8 @@
 package deck
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,17 +37,30 @@ fun parseLayout(data: JSONObject): List<DeckPage> {
 private val transport = listOf("Previous", "Play / Pause", "Next")
 private val readOnly = listOf("Time", "Date", "CPU", "RAM", "Now playing")
 
+internal val clockActions = listOf("Open Clock", "Stopwatch", "Alarm", "Pomodoro")
+internal fun clockTab(action: String) = clockActions.indexOf(action).coerceAtLeast(0)
+internal fun shortcutKind(action: String) = when (action) {
+    "Open Music" -> 1
+    in clockActions -> 2
+    "Open Media" -> 3
+    "Open Monitor" -> 4
+    else -> -1
+}
+internal fun presetIndex(action: String) =
+    if (action.startsWith("Monitor: ")) monitorNames.indexOf(action.removePrefix("Monitor: ")) else -1
+
 @Composable
-fun WidgetGrid(tiles: List<DeckTile>) {
+fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
     val vm = VM.current
     val bridge = Link.current
     val metrics = feed("/metrics", 2000, tiles.any { it.action in listOf("CPU", "RAM") }).data
-    val media = feed("/media", 1500, tiles.any { it.action in transport || it.action == "Now playing" }).data
+    val media = feed("/media", 1500, tiles.any { it.action in transport || it.action == "Now playing" || it.action == "Open Music" }).data
+    val monitor = feed("/monitor", 3500, !vm.busy && tiles.any { presetIndex(it.action) >= 0 })
     val active = Active.current
     val now by produceState(LocalDateTime.now(), active, tiles) {
         while (active && tiles.any { it.action == "Time" || it.action == "Date" }) {
             value = LocalDateTime.now()
-            delay(1000)
+            delay((60L - value.second) * 1000 - value.nano / 1000000)
         }
     }
     BoxWithConstraints(M.fillMaxSize().padding(horizontal = 18.dp, vertical = 42.dp)) {
@@ -54,51 +69,95 @@ fun WidgetGrid(tiles: List<DeckTile>) {
         val cellW = maxWidth / (if (portrait) 3 else 6)
         val cellH = maxHeight / (if (portrait) 6 else 3)
         if (tiles.isEmpty()) Txt("Add widgets in the PC editor", m = M.align(Alignment.Center))
-        for (source in tiles) {
+        for (source in tiles) key(source.x, source.y, source.action) {
             val tile = if (portrait) source.copy(x = source.y, y = source.x, w = source.h, h = source.w)
                 else source
             val action = tile.action
             val playing = media.s("status") == "Playing"
             val value = when (action) {
                 "Time" -> now.format(DateTimeFormatter.ofPattern("HH:mm"))
-                "Date" -> now.format(DateTimeFormatter.ofPattern("EEE d MMM"))
+                "Date" -> now.format(DateTimeFormatter.ofPattern(if (tile.w == 1) "d MMM" else "EEE d MMM"))
                 "CPU" -> if (metrics.isNull("cpu")) "—" else "${metrics.n("cpu").roundToInt()}%"
                 "RAM" -> if (metrics.n("memoryTotal") > 0)
                     "${(100 * metrics.n("memoryUsed") / metrics.n("memoryTotal")).roundToInt()}%" else "—"
-                "Now playing" -> media.s("title").ifBlank { "—" }
                 else -> ""
             }
-            val accent = when (tile.color) {
-                "Blue" -> Color(0xff78acff)
-                "Gold" -> Color(0xffffc665)
-                "Coral" -> Color(0xffff8276)
-                else -> Color(0xff56d6ad)
+            val preset = presetIndex(action)
+            val chosen = preset >= 0 && monitor.data.s("mode") == monitorModes[preset]
+            val control = transport.indexOf(action)
+            val enabled = when {
+                preset >= 0 -> monitor.data.length() > 0
+                control >= 0 -> media.optBoolean(listOf("previous", "toggle", "next")[control])
+                else -> true
+            }
+            val customInk = hexInk(tile.color)
+            val ink = when {
+                !enabled -> Dark.edge
+                customInk != null -> customInk
+                chosen -> Dark.red
+                tile.color == "Blue" -> Color(0xff78acff)
+                tile.color == "Gold" -> Color(0xffffc665)
+                tile.color == "Coral" -> Color(0xffff8276)
+                tile.color == "Mint" -> Color(0xff56d6ad)
+                action == "Spotify" -> Color(0xff1ed760)
+                action == "Crunchyroll" -> Color(0xffff782b)
+                (tile.x + tile.y) % 2 == 0 -> Dark.red
+                else -> Dark.muted
             }
             val icon = when (action) {
                 "Previous" -> "skip-back"
                 "Next" -> "skip-forward"
                 "Play / Pause" -> if (playing) "pause" else "play"
-                else -> "grid"
+                "Open Music" -> "music"
+                "Open Clock" -> "clock"
+                "Alarm" -> "bell"
+                "Stopwatch" -> "stopwatch"
+                "Pomodoro" -> "hourglass"
+                "Open Media" -> "play"
+                "Media library" -> "folder"
+                "Open Monitor" -> "monitor"
+                else -> monitorSymbols.getOrNull(preset) ?: shortcuts[action] ?: "grid"
             }
-            val control = transport.indexOf(action)
-            val enabled = control < 0 || media.optBoolean(listOf("previous", "toggle", "next")[control])
-            Column(
-                M.offset(cellW * tile.x, cellH * tile.y).size(cellW * tile.w, cellH * tile.h)
-                    .padding(3.dp).frame(C.panel, accent)
-                    .clickable(enabled = enabled && !vm.busy && action !in readOnly) {
-                        if (control >= 0) {
+            val bounds = M.offset(cellW * tile.x, cellH * tile.y)
+                .size(cellW * tile.w, cellH * tile.h).padding(4.dp)
+                .frame(Color.Black, C.line).clipToBounds()
+            if (action == "Now playing" || action == "Open Music") {
+                Box(bounds.padding(2.dp)) {
+                    AlbumTile(media, ink, tile.label, action == "Open Music", vm.busy) { command ->
+                        if (command == "Open Music") open(command)
+                        else vm.send(bridge, "/media", listOf("action" to command,
+                            "player" to media.s("player"), "track" to media.s("track")))
+                    }
+                }
+            } else if (action == "Media") {
+                Box(bounds.padding(2.dp)) { MediaTile { open("Media library") } }
+            } else Box(
+                bounds.clickable(enabled = enabled && !vm.busy && action !in readOnly) {
+                    when {
+                        shortcutKind(action) >= 0 || action == "Media library" -> open(action)
+                        preset >= 0 -> if (!chosen || preset == 0) vm.send(bridge, "/monitor",
+                            listOf("action" to "mode", "value" to monitorModes[preset]))
+                        control >= 0 -> {
                             val command = listOf("Previous", if (playing) "Pause" else "Play", "Next")[control]
                             vm.send(bridge, "/media", listOf("action" to command,
                                 "player" to media.s("player"), "track" to media.s("track")))
-                        } else vm.send(bridge, "/launch", listOf("app" to action, "action" to "open"))
-                    }.padding(horizontal = 5.dp),
-                Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally
+                        }
+                        else -> vm.send(bridge, "/launch", listOf("app" to action, "action" to "open"))
+                    }
+                }, Alignment.Center
             ) {
-                if (value.isEmpty()) Icon(icon, 20, if (enabled) accent else C.muted)
-                else Txt(value, if (tile.w > 1 && tile.h > 1) 30 else 16, if (C == Light) C.text else accent)
-                Txt(tile.label.ifBlank { action }, 12)
+                Texture()
+                Column(M.padding(horizontal = 5.dp), Arrangement.spacedBy(3.dp),
+                    Alignment.CenterHorizontally) {
+                    if (value.isEmpty()) Icon(icon, (cellH.value * tile.h - 44).toInt().coerceIn(14, 38), ink)
+                    else Txt(value, if (tile.w > 1 && tile.h > 1) 30 else 17, ink)
+                    Txt(tile.label.ifBlank { action.removePrefix("Monitor: ").removePrefix("Open ") },
+                        if (tile.w == 1) 12 else 14, if (enabled) Dark.text else Dark.muted)
+                    if (chosen) Spacer(M.size(24.dp, 3.dp).background(Dark.red))
+                }
             }
         }
-        if (vm.feedback.isNotBlank()) Txt(vm.feedback, 11, m = M.align(Alignment.BottomCenter).offset(y = 17.dp))
+        val message = vm.feedback.ifBlank { monitor.error }
+        if (message.isNotBlank()) Txt(message, 11, m = M.align(Alignment.BottomCenter).offset(y = 17.dp))
     }
 }

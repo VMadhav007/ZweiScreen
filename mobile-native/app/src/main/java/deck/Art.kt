@@ -46,6 +46,7 @@ import java.io.File
 import java.util.UUID
 import kotlin.math.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.drop
 
 private fun files(p: Map<String, String>, kind: String) =
     p["${kind}Items"].orEmpty().split('|').filter { it.isNotEmpty() }
@@ -221,7 +222,7 @@ fun Library(kind: String, close: () -> Unit) {
 }
 
 @Composable
-private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper: Boolean = false) {
+private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper: Boolean = false, fit: Boolean = false) {
     val ctx = LocalContext.current
     val file = remember(id) { File(artDir(ctx), id) }
     val movie = video(id)
@@ -277,7 +278,7 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
         val image = drawable
         if (image != null) {
             AndroidView(
-                { ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
+                { ImageView(it).apply { scaleType = if (fit) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP } },
                 M.fillMaxSize(),
             ) {
                 it.setImageDrawable(image)
@@ -291,13 +292,13 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
                 onDispose { animation?.stop() }
             }
         }
-        if (movie && play) key(id) { Video(file, wallpaper) }
+        if (movie && play) key(id) { Video(file, wallpaper || fit, fit) }
     }
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun Video(file: File, muted: Boolean) {
+private fun Video(file: File, muted: Boolean, fit: Boolean) {
     val positions = VM.current.positions
     val ctx = LocalContext.current
     val texture = remember { TextureView(ctx).apply { alpha = 0f } }
@@ -338,8 +339,8 @@ private fun Video(file: File, muted: Boolean) {
                                 texture.setTransform(
                                     android.graphics.Matrix().apply {
                                         setScale(
-                                            max(1f, ratio),
-                                            max(1f, 1 / ratio),
+                                            if (fit) min(1f, ratio) else max(1f, ratio),
+                                            if (fit) min(1f, 1 / ratio) else max(1f, 1 / ratio),
                                             texture.width / 2f,
                                             texture.height / 2f,
                                         )
@@ -369,14 +370,54 @@ private fun Video(file: File, muted: Boolean) {
     if (failed) Txt("Video unavailable on this device.", 14, Dark.red)
 }
 
+// Both screens read the same library and use one selection. Restoring an off-screen
+// pager must never overwrite a newer choice from another page or the library sheet.
+@Composable
+private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit: Boolean) {
+    val vm = VM.current
+    val current = Pref.current["media"]
+    val active = Active.current && enabled
+    key(list) {
+        val count = list.size
+        val pager = rememberPagerState(if (count == 1) 0 else
+            count * 1000 + list.indexOf(current).coerceAtLeast(0)) {
+            if (count == 1) 1 else count * 2001
+        }
+        LaunchedEffect(active, current, pager) {
+            if (!active) return@LaunchedEffect
+            val chosen = list.indexOf(current).coerceAtLeast(0)
+            if (pager.settledPage % count != chosen)
+                pager.scrollToPage(pager.settledPage / count * count + chosen)
+            snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+                vm.save("media" to list[page % count])
+            }
+        }
+        VerticalPager(pager, M.fillMaxSize(), userScrollEnabled = active) { i ->
+            Artwork(list[i % count], active && play && pager.settledPage == i &&
+                !pager.isScrollInProgress, fit = fit)
+        }
+    }
+}
+
+@Composable
+internal fun MediaTile(open: () -> Unit) {
+    val list = files(Pref.current, "media")
+    Box(M.fillMaxSize().clipToBounds().clickable(onClick = open)
+        .semantics { contentDescription = "Media library" }, Alignment.Center) {
+        if (list.isEmpty()) {
+            Texture()
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon("folder", 25, Dark.red)
+                Txt("Add media", 13, Dark.text)
+            }
+        } else MediaPager(list, enabled = true, play = true, fit = true)
+    }
+}
+
 @Composable
 fun Media(full: Boolean, expand: (Boolean) -> Unit) {
     var sheet by remember { mutableStateOf(false) }
-    val vm = VM.current
-    val p = Pref.current
-    val list = files(p, "media")
-    val current = p["media"]
-    val active = Active.current
+    val list = files(Pref.current, "media")
     val amount by
         animateFloatAsState(
             if (full) 1f else 0f,
@@ -391,44 +432,12 @@ fun Media(full: Boolean, expand: (Boolean) -> Unit) {
                 .clipToBounds()
                 .background(Color.Black)
         ) {
-            if (list.isNotEmpty())
-                key(list, sheet, p["mediaSelection"]) {
-                    val count = list.size
-                    val pager =
-                        rememberPagerState(
-                            initialPage =
-                                if (count == 1) 0
-                                else count * 1000 + list.indexOf(current).coerceAtLeast(0)
-                        ) {
-                            if (count == 1) 1 else count * 2001
-                        }
-                    LaunchedEffect(pager.settledPage) {
-                        val id = list[pager.settledPage % count]
-                        if (!sheet && id != current) vm.save("media" to id)
-                    }
-                    VerticalPager(pager, M.fillMaxSize(), userScrollEnabled = active && !sheet) { i
-                        ->
-                        Box(
-                            M.fillMaxSize().clickable(
-                                enabled = full,
-                                interactionSource = null,
-                                indication = null,
-                            ) {
-                                expand(false)
-                            }
-                        ) {
-                            Artwork(
-                                list[i % count],
-                                active &&
-                                    !sheet &&
-                                    full &&
-                                    amount == 1f &&
-                                    pager.settledPage == i &&
-                                    !pager.isScrollInProgress,
-                            )
-                        }
-                    }
+            if (list.isNotEmpty()) {
+                Box(M.fillMaxSize().clickable(enabled = full, interactionSource = null,
+                    indication = null) { expand(false) }) {
+                    MediaPager(list, enabled = !sheet, play = full && amount == 1f, fit = false)
                 }
+            }
             else Txt("Add a GIF, video, or image.", 16, Dark.muted, body, M.align(Alignment.Center))
             if (!full) {
                 Spacer(M.matchParentSize().border(6.dp, Color(0xff111114)))

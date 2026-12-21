@@ -167,11 +167,11 @@ fun Alerts(active: Boolean) {
 }
 
 @Composable
-fun Clock(full: Boolean, dockVisible: Boolean, expand: (Boolean) -> Unit) {
+fun Clock(full: Boolean, dockVisible: Boolean, expand: (Boolean) -> Unit, initialTab: Int = 0) {
     val vm = VM.current
     val ctx = LocalContext.current
     val p = Pref.current
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val titles = listOf("Time", "Stopwatch", "Alarm", "Pomodoro")
     val permission =

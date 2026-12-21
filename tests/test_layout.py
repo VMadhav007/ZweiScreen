@@ -36,6 +36,38 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             layout.validate({"version": 1, "pages": []}, {})
 
+    def test_dock_widgets_and_monitor_presets(self):
+        data = example()
+        item = data["pages"][0]["tiles"][0]
+        item.update(color="Dock", w=6, h=3)
+        for action in layout.WIDGETS:
+            item["action"] = action
+            layout.validate(data, {})
+        self.assertEqual(len(layout.PRESETS), 8)
+        self.assertIn("Media", layout.WIDGETS)
+        self.assertIn("Media library", layout.WIDGETS)
+        for action in ["Monitor: Unknown", "Monitor: ", "Open arbitrary"]:
+            item["action"] = action
+            with self.assertRaises(ValueError):
+                layout.validate(data, {})
+
+    def test_clock_and_hex_colors(self):
+        data = example()
+        item = data["pages"][0]["tiles"][0]
+        item.update(action="Now playing", color="#C03a6F")
+        for face in layout.FACES:
+            data["clock"] = dict(face=face, color="#1aacff", brightness=25, military=True, seconds=False)
+            layout.validate(data, {})
+        for change in [dict(brightness=24), dict(brightness=101), dict(brightness=True),
+                       dict(face="unknown"), dict(seconds=1), dict(military="yes"),
+                       dict(color="red"), dict(color="#ffffff00"), dict(invalid=True)]:
+            with self.assertRaises(ValueError):
+                layout.validate(dict(data, clock={**data["clock"], **change}), {})
+        for color in ["#123", "#12345g", "#ffffff;", None, 4]:
+            item["color"] = color
+            with self.assertRaises(ValueError):
+                layout.validate(data, {})
+
     def test_editor_to_usb(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(layout, "FILE", Path(tmp)/"layout.json"):
             with ThreadingHTTPServer(("127.0.0.1", 0), Editor) as editor, ThreadingHTTPServer(("127.0.0.1", 0), Panel) as bridge:
@@ -52,10 +84,13 @@ class LayoutTests(unittest.TestCase):
                     self.assertEqual(call(editor, dict(headers, Origin="https://example.org"), example())[0], 403)
                     self.assertEqual(call(editor, {**headers, "X-Validate":"1"}, example())[0], 200)
                     self.assertFalse(layout.FILE.exists())
-                    self.assertEqual(call(editor, headers, example())[0], 200)
+                    data = example()
+                    data["clock"] = dict(face="Flip", color="#ffd01c", brightness=80, military=True, seconds=True)
+                    data["pages"][0]["tiles"][0].update(action="Open Music", color="#013C8A")
+                    self.assertEqual(call(editor, headers, data)[0], 200)
                     self.assertEqual(call(editor, headers, {})[0], 400)
                     self.assertEqual(call(bridge, headers)[0], 403)
-                    self.assertEqual(call(bridge, {"X-PhoneDeck":"app"}), (200, example()))
+                    self.assertEqual(call(bridge, {"X-PhoneDeck":"app"}), (200, data))
                 finally:
                     editor.shutdown()
                     bridge.shutdown()

@@ -50,6 +50,11 @@ class Editor(BaseHTTPRequestHandler):
                 return wallpaper_events.listen(self)
             import wallpaper_sync
             return wallpaper_sync.serve_still(self, self.path[11:])
+        if self.command == "GET" and self.path in ("/clock-world", "/clock-kubeon.otf"):
+            assets = Path(__file__).parent / "mobile-native/app/src/main"
+            path, mime = ((assets / "assets/world", "text/plain") if self.path == "/clock-world"
+                          else (assets / "res/font/kubeon.otf", "font/otf"))
+            return self.reply(200, path.read_bytes(), mime)
         if self.command == "GET" and self.path in ("/", "/editor.js", "/editor.css", "/editor-geist.ttf"):
             name, mime = {"/editor-geist.ttf": ("editor-geist.ttf", "font/ttf"), "/": ("editor.html", "text/html"), "/editor.css": ("editor.css", "text/css"),
                           "/editor.js": ("editor.js", "text/javascript")}[self.path]
@@ -86,7 +91,7 @@ class Editor(BaseHTTPRequestHandler):
                 added = custom_apps.read()
                 return self.reply(200, dict(layout=layout.read({**apps, **added}), defaults=layout.DEFAULT,
                                             added=added,
-                                            widgets=layout.WIDGETS, shortcuts=[k for k,v in apps.items() if v or k in radio_settings]))
+                                            faces=layout.FACES, widgets=layout.WIDGETS, groups=layout.GROUPS, shortcuts=[k for k,v in apps.items() if v or k in radio_settings]))
         except (ValueError, RecursionError) as error:
             self.reply(400, str(error))
         except OSError:

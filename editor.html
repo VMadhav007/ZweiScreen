@@ -40,16 +40,31 @@
 </div>
 <div id="library">
 <div class="line"><div class="tabs"><button id="widgetTab" aria-pressed="true">Widgets</button><button id="shortcutTab" aria-pressed="false">Desktop shortcuts</button></div><button id="addApp" data-icon="plus" hidden>Add app</button></div>
-<div id="widgets" class="palette"></div><div id="shortcutPanel" hidden><input id="filter" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts"><div id="customShortcuts" class="palette"></div><div id="shortcuts" class="palette"></div><small id="emptySearch" hidden>No matching shortcuts</small></div></div>
+<div id="widgets"><div id="categories"></div><div class="palette" id="choices"></div><small id="description"></small></div><div id="shortcutPanel" hidden><input id="filter" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts"><div id="customShortcuts" class="palette"></div><div id="shortcuts" class="palette"></div><small id="emptySearch" hidden>No matching shortcuts</small></div></div>
 </section>
 <aside class="properties">
 <div id="inspector" hidden><div class="line"><h2>Widget settings</h2><button id="deselect" data-icon="close" aria-label="Deselect widget"></button></div>
 <strong id="action"></strong>
+<label id="presetRow" hidden>Monitor preset<select id="preset"></select></label>
+<button id="manageMedia" hidden data-icon="Media">Manage media</button>
 <label>Widget label<input id="label" maxlength="24"></label>
 <div class="line"><label>Width<select id="w"></select></label><label>Height<select id="h"></select></label></div>
-<label>Accent<select id="color"><option>Mint</option><option>Blue</option><option>Coral</option><option>Gold</option></select></label>
-<div id="swatches"></div>
+<div id="tileColorRow">
+<label for="color">Accent color</label>
+<div class="picker"><input type="color" id="color"><input id="colorHex" aria-label="Accent hex" maxlength="7" spellcheck="false"><button id="autoColor" title="Use Dock colors" aria-label="Use Dock colors" data-icon="reset"></button></div>
+</div>
 <button id="deleteTile" data-icon="trash" class="danger">Remove widget</button><hr></div>
+<section id="clockSettings" hidden>
+<div class="line"><h2>Clock settings</h2><button id="phoneClock" aria-label="Use phone settings" title="Use phone settings" data-icon="reset"></button></div>
+<label>Clock face<select id="clockFace"></select></label>
+<label for="clockColor">Clock color</label>
+<div class="picker"><input type="color" id="clockColor"><input id="clockHex" aria-label="Clock hex" maxlength="7" spellcheck="false"></div>
+<label for="brightness" class="line">Brightness <output id="percent"></output></label>
+<input type="range" id="brightness" min="25" max="100">
+<label class="switch">24-hour time<input type="checkbox" id="military"></label>
+<label class="switch">Show seconds<input type="checkbox" id="seconds"></label>
+<small id="clockSource"></small><button id="usePreview">Use this preview</button><hr>
+</section>
 <div class="line"><h2>Page settings</h2><span data-icon="sliders"></span></div>
 <label>Navigation label<input id="name" maxlength="12"></label>
 <label class="switch">Show on phone<input type="checkbox" role="switch" id="visible"></label>

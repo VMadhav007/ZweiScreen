@@ -52,6 +52,16 @@ import org.json.JSONObject
 
 val Context.store by preferencesDataStore("deck")
 
+internal fun clockPreferences(clock: JSONObject): Map<String, String> {
+    val face = faces.indexOf(clock.getString("face"))
+    val brightness = clock.getInt("brightness")
+    require(face >= 0 && brightness in 25..100 && hexInk(clock.s("color")) != null)
+    return mapOf("face" to (face + 1).toString(), "ink" to clock.s("color"),
+        "brightness" to (brightness / 100f).toString(),
+        "seconds" to clock.getBoolean("seconds").toString(),
+        "military" to clock.getBoolean("military").toString())
+}
+
 class Deck(app: Application) : AndroidViewModel(app) {
     private val store = app.store
     val watch = Watch()
@@ -115,7 +125,11 @@ class Deck(app: Application) : AndroidViewModel(app) {
                 val art = data.remove("art") as? JSONObject
                 val raw = data.toString()
                 val unchanged = settings.value["deckLayout"] == raw
-                store.edit { it[stringPreferencesKey("deckLayout")] = raw }
+                val clock = data.optJSONObject("clock")?.let(::clockPreferences)
+                store.edit { prefs ->
+                    prefs[stringPreferencesKey("deckLayout")] = raw
+                    clock?.forEach { (key, value) -> prefs[stringPreferencesKey(key)] = value }
+                }
                 val result = art?.let {
                     getApplication<Application>().pullArt(bridge, it) { name -> transfer = name }
                 }

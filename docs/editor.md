@@ -3,13 +3,28 @@
 Open [the editor](http://127.0.0.1:8766/) on your PC. It starts with the bridge. You can design layouts while the phone is disconnected.
 
 1. Drag page names to reorder them. Rename or hide built-in screens without changing their internal controls. Keep one to eight pages visible. The first visible page opens when a new layout loads.
-2. Select **New grid page** for a custom landscape page. Click or drag widgets and shortcuts onto the 6 × 3 grid. Select a tile to change its label, accent, width and height. Drag it or click an empty cell to move it. Preview numbers are examples.
+2. Select **New grid page** for a custom landscape page. Click or drag widgets and shortcuts onto the 6 × 3 grid. Drag any corner to grow or shrink a tile. It snaps to free cells and stops at other tiles. Select it to change its label, accent, width or height. Drag it or click an empty cell to move it. Preview numbers are examples.
 3. Choose **Save layout**. Open the three-dot menu and tap **Refresh** over USB or Wi-Fi. Layouts are fetched only on request. The app stays in landscape. Turn the phone 180° to switch sides. Swipe from the edge to reveal Android controls temporarily. You can close the browser tab after saving. The phone caches the last layout. Desktop actions and live PC readings need the bridge.
 4. **Export** downloads the current draft as JSON. **Import** loads a validated draft. **Restore defaults** brings back the original six tabs. Save to apply either change. The PC stores the shared layout in `~/.zweiscreen/layout.json`. All phones using this bridge receive the same layout.
 
 If **Refresh** asks for an update, install the latest APK and rerun the desktop installer.
 
 The editor listens only on PC loopback port 8766. Only the bridge port 8765 is forwarded over USB. Custom buttons use existing desktop shortcuts, including lock and display controls. Check imported labels and actions before saving.
+
+### Clock settings
+
+Select the built-in Clock page. Choose World map, Analog, Flip, Seconds Ring or Kubeon. Pick a color or type a six-digit hex value. Adjust brightness, 24-hour time and seconds where supported. The preview illustrates your choices. Choose **Use this preview** to apply the starting values unchanged.
+
+Choose **Save layout**, then **⋯ → Refresh** on the phone. Each refresh reapplies your saved clock settings. To keep future changes on the phone, click the reset arrow beside **Clock settings**, save and refresh. This leaves the current phone settings in place.
+
+### Custom widgets
+
+Install the matching Android app and bridge. New tiles use the textured Dock theme. Select a tile and click the **Accent** color well or type a hex value such as #47cafe. The reset arrow restores Dock colors.
+
+- **Music** tiles show album art when the desktop player supplies it. Swipe right for the next track or left for the previous one. Tap **Now playing** to play or pause, or tap **Open Music** for the full player.
+- **Clock** offers live time and date plus shortcuts to the clock, stopwatch, alarm and Pomodoro.
+- **Media** displays the same library as the full page. Resize it to fit your layout. On the phone, swipe up or down inside the tile and tap to add, choose or delete files. The tile fits the full image and plays muted video. **Media library** opens the manager directly and **Open Media** takes you to the regular page. The PC preview can only show files staged on the PC.
+- **Monitor** opens monitor controls or applies one of eight supported presets. Select a placed preset and use **Monitor preset** to change it. These buttons change your display immediately when tapped on the phone.
 
 ### Editor controls
 

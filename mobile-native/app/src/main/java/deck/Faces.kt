@@ -5,6 +5,8 @@
 
 package deck
 
+import kotlinx.coroutines.flow.drop
+
 import androidx.activity.compose.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -35,6 +37,12 @@ import kotlinx.coroutines.*
 // Preserve the stored IDs of the five remaining faces across upgrades.
 val faces = listOf("World map", "Analog", "Flip", "Seconds Ring", "Kubeon")
 private fun faceIndex(saved: String?) = ((saved?.toIntOrNull() ?: 1) - 1).takeIf { it in faces.indices } ?: 0
+
+internal fun hexInk(value: String?): Color? {
+    if (value == null || value.length != 7 || value[0] != '#') return null
+    val rgb = value.drop(1).toIntOrNull(16) ?: return null
+    return Color(rgb or 0xff000000.toInt())
+}
 
 val swatches =
     listOf(
@@ -79,7 +87,7 @@ fun two(n: Int) = n.toString().padStart(2, '0')
 fun FaceSettings() {
     val p = Pref.current
     val vm = VM.current
-    val selected = p["ink"]?.toIntOrNull() ?: 0
+    val selected = if (hexInk(p["ink"]) != null) -1 else p["ink"]?.toIntOrNull() ?: 0
     Txt("Clock color", 16, C.text, pixel)
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -142,11 +150,13 @@ fun Faces(full: Boolean, exit: () -> Unit) {
     val seconds = p["seconds"] != "false"
     val active = Active.current
     val military = p["military"] == "true"
-    val ink = p["ink"]?.toIntOrNull() ?: 0
+    val custom = hexInk(p["ink"])
+    val ink = if (custom != null) -1 else p["ink"]?.toIntOrNull() ?: 0
     val brightness = p["brightness"]?.toFloatOrNull() ?: 1f
-    val accent = if (ink == 13) C.red else inks[ink]
+    val accent = custom ?: if (ink == 13) C.red else inks[ink]
     val color =
-        if (ink == 0) C.text
+        if (custom != null) custom
+        else if (ink == 0) C.text
         else if (C == Light && ink != 13) lerp(accent, C.text, .62f) else accent
     val now by
         produceState(ZonedDateTime.now(), active, seconds, initial) {
@@ -162,8 +172,10 @@ fun Faces(full: Boolean, exit: () -> Unit) {
                 delay(interval - System.currentTimeMillis() % interval)
             }
         }
-    LaunchedEffect(pager.settledPage) {
-        if (initial != pager.settledPage % faces.size) vm.save("face" to (pager.settledPage % faces.size + 1))
+    LaunchedEffect(initial, pager) {
+        if (initial != pager.settledPage % faces.size)
+            pager.scrollToPage(pager.settledPage / faces.size * faces.size + initial)
+        snapshotFlow { pager.settledPage }.drop(1).collect { vm.save("face" to (it % faces.size + 1)) }
     }
     val hour = if (military) now.hour else (now.hour + 11) % 12 + 1
     val parts = listOf(two(hour), two(now.minute), two(now.second)).take(if (seconds) 3 else 2)
@@ -371,7 +383,7 @@ private fun Dial(
             textSize = 136f
         }
     }
-    val ink = if (analog) Color.White else C.text
+    val ink = if (analog) hexInk(Pref.current["ink"]) ?: Color.White else C.text
     val day = now.format(DateTimeFormatter.ofPattern("EEE")).uppercase()
     Canvas(M.fillMaxSize()) {
         val sx = size.width / 660

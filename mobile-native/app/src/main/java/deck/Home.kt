@@ -46,6 +46,11 @@ fun Home(active: Boolean) {
 private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
     val loading = remember { mutableStateOf("") }
     val pager = rememberPagerState { pages.size }
+    var shortcut by rememberSaveable { mutableStateOf("") }
+    var origin by rememberSaveable { mutableIntStateOf(-1) }
+    var destination by rememberSaveable { mutableIntStateOf(-1) }
+    // A hidden native page can still be opened inside the originating grid slot.
+    fun kindAt(position: Int) = if (position == destination) shortcutKind(shortcut) else pages[position].kind
     val scope = rememberCoroutineScope()
     val vm = VM.current
     val bridge = Link.current
@@ -60,7 +65,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
         shown = true
     }
     fun expand(on: Boolean) {
-        if (on) full = pages[pager.currentPage].kind else reveal()
+        if (on) full = kindAt(pager.currentPage) else reveal()
     }
     val progress =
         animateFloatAsState(
@@ -73,7 +78,13 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
         )
     LaunchedEffect(pager.settledPage) {
         vm.feedback = ""
-        if (full != pages[pager.settledPage].kind) full = -1
+        if (pager.settledPage != destination) destination = -1
+        if (full != kindAt(pager.settledPage)) full = -1
+    }
+    BackHandler(destination >= 0) {
+        destination = -1
+        reveal()
+        if (origin in pages.indices) scope.launch { pager.scrollToPage(origin) }
     }
     BackHandler(menu || full >= 0 || !shown) { if (menu) menu = false else reveal() }
     // React Native SafeAreaView retains the landscape navigation inset in immersive mode.
@@ -83,7 +94,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
         Wallpaper(active && sheet == "" && full != 1 && full != 3, full == 1 || full == 3)
         HorizontalPager(pager, M.fillMaxSize(), userScrollEnabled = full != 3 && full != 1) { position ->
             val page = pages[position]
-            val index = page.kind
+            val index = kindAt(position)
             val expanded = full == index
             val on =
                 active && pager.settledPage == position && !pager.isScrollInProgress && sheet == ""
@@ -115,11 +126,21 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                     when (index) {
                         0 -> Dock()
                         1 -> Music(expanded, ::expand)
-                        2 -> Clock(expanded, visible, ::expand)
+                        2 -> Clock(expanded, visible, ::expand,
+                            if (position == destination) clockTab(shortcut) else 0)
                         3 -> Media(expanded, ::expand)
                         4 -> Monitor()
                         5 -> Metrics()
-                        else -> WidgetGrid(page.tiles)
+                        else -> WidgetGrid(page.tiles) { action ->
+                            if (action == "Media library") sheet = "media"
+                            else {
+                                origin = position
+                                shortcut = action
+                                val target = pages.indexOfFirst { it.kind == shortcutKind(action) }
+                                destination = if (target < 0) position else target
+                                if (target >= 0) scope.launch { pager.scrollToPage(target) }
+                            }
+                        }
                     }
                 }
             }
@@ -174,6 +195,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                             .height(44.dp)
                             .clickable {
                                 menu = false
+                                destination = -1
                                 scope.launch {
                                     if (motion) pager.animateScrollToPage(i)
                                     else pager.scrollToPage(i)
@@ -276,7 +298,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 }
             }
         }
-        if (sheet == "background") Library("background") { sheet = "" }
+        if (sheet.isNotEmpty()) Library(sheet) { sheet = "" }
         Alerts(active)
     }
 }

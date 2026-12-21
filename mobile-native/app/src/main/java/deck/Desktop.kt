@@ -34,7 +34,7 @@ import kotlin.math.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
-private val shortcuts =
+internal val shortcuts =
     mapOf(
         "Terminal" to "terminal",
         "VS Code" to "code",
@@ -308,10 +308,10 @@ fun Devices(item: JSONObject, close: () -> Unit, settings: () -> Unit) {
     }
 }
 
-private val modes = listOf("standard", "fps1", "fps2", "racing", "rts", "game1", "game2", "custom")
-private val names =
+internal val monitorModes = listOf("standard", "fps1", "fps2", "racing", "rts", "game1", "game2", "custom")
+internal val monitorNames =
     listOf("Standard", "FPS1", "FPS2", "Racing", "RTS", "Game 1", "Game 2", "Custom FPS2")
-private val symbols =
+internal val monitorSymbols =
     listOf(
         "display-spark",
         "crosshair",
@@ -360,20 +360,20 @@ fun Monitor() {
                 Row(M.weight(1f), Arrangement.spacedBy(8.dp)) {
                     repeat(4) { col ->
                         val i = row * 4 + col
-                        val chosen = d.s("mode") == modes[i]
+                        val chosen = d.s("mode") == monitorModes[i]
                         val ink = if (d.length() == 0) C.edge else if (chosen) C.red else C.muted
                         Box(
                             M.weight(1f).fillMaxHeight().frame(Color.Black, C.line).clickable(
                                 enabled = d.length() > 0 && !vm.busy
                             ) {
-                                if (!chosen || i == 0) command("mode", modes[i])
+                                if (!chosen || i == 0) command("mode", monitorModes[i])
                             },
                             Alignment.Center,
                         ) {
                             Texture()
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(symbols[i], 36, ink)
-                                Txt(names[i], 14, ink)
+                                Icon(monitorSymbols[i], 36, ink)
+                                Txt(monitorNames[i], 14, ink)
                                 if (chosen)
                                     Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                                         repeat(6) { Spacer(M.size(4.dp, 3.dp).background(ink)) }
