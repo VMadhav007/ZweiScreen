@@ -14,10 +14,10 @@ Turn a spare Android phone into a control deck for Linux and Windows. The Androi
 
 ## Installation
 
-Download both files from [ZweiScreen 1.3.0](https://github.com/VMadhav007/PhoneDeck/releases/tag/v1.3.0).
+Download both files from [ZweiScreen 1.3.0](https://github.com/VMadhav007/ZweiScreen/releases/tag/v1.3.0).
 
-1. **Phone** — Install the [Android APK](https://github.com/VMadhav007/PhoneDeck/releases/download/v1.3.0/ZweiScreen-1.3.0.apk) on Android 10 or later. In **Developer options**, enable **USB debugging**.
-2. **PC** — Extract the [desktop ZIP](https://github.com/VMadhav007/PhoneDeck/releases/download/v1.3.0/ZweiScreen-Bridge-1.3.0.zip) to a folder you’ll keep. Follow the Windows or Linux instructions below.
+1. **Phone** — Install the [Android APK](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.3.0/ZweiScreen-1.3.0.apk) on Android 10 or later. In **Developer options**, enable **USB debugging**.
+2. **PC** — Extract the [desktop ZIP](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.3.0/ZweiScreen-Bridge-1.3.0.zip) to a folder you’ll keep. Follow the Windows or Linux instructions below.
 3. **Pair once** — Connect the phone with a USB data cable, accept the debugging prompt and open ZweiScreen. Unplug to switch to Wi-Fi. Plug it back in to use USB.
 
 ### Windows 10 or 11
@@ -49,8 +49,8 @@ Open the editor **on the PC**, choose **Save layout**, then tap **⋯ → Refres
 - **Remove automatic startup** from the installation folder with `python3 startup.py --remove` on Linux or `.\install-windows.cmd --remove` in Windows PowerShell.
 - **Prefer a manual launch?** Use `python3 zweiscreen.py` or `.\start-windows.cmd` instead of installing startup. Add `--usb` for USB only.
 
-[Android controls and source builds](https://github.com/VMadhav007/PhoneDeck/blob/main/mobile-native/README.md) · [Page editor guide](docs/editor.md)
+[Android controls and source builds](https://github.com/VMadhav007/ZweiScreen/blob/main/mobile-native/README.md) · [Page editor guide](docs/editor.md)
 
 ## License
 
-A project-wide license has yet to be added. Third-party font notices are in [`mobile-native/app/src/main/assets`](https://github.com/VMadhav007/PhoneDeck/tree/main/mobile-native/app/src/main/assets).
+A project-wide license has yet to be added. Third-party font notices are in [`mobile-native/app/src/main/assets`](https://github.com/VMadhav007/ZweiScreen/tree/main/mobile-native/app/src/main/assets).
