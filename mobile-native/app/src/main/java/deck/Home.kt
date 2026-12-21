@@ -30,14 +30,25 @@ import androidx.compose.ui.unit.*
 import kotlin.math.*
 import kotlinx.coroutines.*
 
-val pages = listOf("Dock", "Music", "Clock", "Media", "Monitor", "Metrics")
+val nativePages = listOf("Dock", "Music", "Clock", "Media", "Monitor", "Metrics")
 val icons = listOf("grid", "music", "clock", "play", "monitor", "activity")
 
 @Composable
 fun Home(active: Boolean) {
-    val pager = rememberPagerState { 6 }
+    val vm = VM.current
+    val saved = Pref.current["deckLayout"]
+    val layout = remember(saved) { saved?.let { runCatching { parseLayout(org.json.JSONObject(it)) }.getOrNull() } }
+    val pages = layout ?: nativePages.mapIndexed { i, name -> DeckPage(i, name, emptyList()) }
+    key(pages) { DeckPager(active, pages) }
+}
+
+@Composable
+private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
+    val loading = remember { mutableStateOf("") }
+    val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val vm = VM.current
+    val bridge = Link.current
     val motion = Motion.current
     var menu by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf("") }
@@ -49,7 +60,7 @@ fun Home(active: Boolean) {
         shown = true
     }
     fun expand(on: Boolean) {
-        if (on) full = pager.currentPage else reveal()
+        if (on) full = pages[pager.currentPage].kind else reveal()
     }
     val progress =
         animateFloatAsState(
@@ -62,7 +73,7 @@ fun Home(active: Boolean) {
         )
     LaunchedEffect(pager.settledPage) {
         vm.feedback = ""
-        if (full != pager.settledPage) full = -1
+        if (full != pages[pager.settledPage].kind) full = -1
     }
     BackHandler(menu || full >= 0 || !shown) { if (menu) menu = false else reveal() }
     // React Native SafeAreaView retains the landscape navigation inset in immersive mode.
@@ -70,12 +81,13 @@ fun Home(active: Boolean) {
         .only(WindowInsetsSides.Horizontal)
     Box(M.fillMaxSize().background(C.bg), Alignment.Center) {
         Wallpaper(active && sheet == "" && full != 1 && full != 3, full == 1 || full == 3)
-        HorizontalPager(pager, M.fillMaxSize(), userScrollEnabled = full != 3 && full != 1) { index
-            ->
+        HorizontalPager(pager, M.fillMaxSize(), userScrollEnabled = full != 3 && full != 1) { position ->
+            val page = pages[position]
+            val index = page.kind
             val expanded = full == index
             val on =
-                active && pager.settledPage == index && !pager.isScrollInProgress && sheet == ""
-            CompositionLocalProvider(Active provides on) {
+                active && pager.settledPage == position && !pager.isScrollInProgress && sheet == ""
+            CompositionLocalProvider(Active provides on, PanelLoading provides loading) {
                 Box(
                     M.fillMaxSize()
                         .then(
@@ -95,7 +107,7 @@ fun Home(active: Boolean) {
                                 alpha =
                                     1 -
                                         .14f *
-                                            abs(pager.getOffsetDistanceInPages(index))
+                                            abs(pager.getOffsetDistanceInPages(position))
                                                 .coerceAtMost(1f)
                         },
                     Alignment.Center,
@@ -107,10 +119,14 @@ fun Home(active: Boolean) {
                         3 -> Media(expanded, ::expand)
                         4 -> Monitor()
                         5 -> Metrics()
+                        else -> WidgetGrid(page.tiles)
                     }
                 }
             }
         }
+        // Outside the translated pager, so the indicator stays at the screen center.
+        if (loading.value.isNotEmpty()) LoadingOverlay(loading.value)
+        if (vm.transfer.isNotEmpty()) LoadingOverlay(vm.transfer)
         if (menu)
             Spacer(
                 M.matchParentSize().clickable(interactionSource = null, indication = null) {
@@ -139,7 +155,7 @@ fun Home(active: Boolean) {
             }
         BoxWithConstraints(
             M.align(Alignment.BottomCenter)
-                .then(if (pager.currentPage == 3) M else M.windowInsetsPadding(safeSides))
+                .then(if (pages[pager.currentPage].kind == 3) M else M.windowInsetsPadding(safeSides))
                 .padding(8.dp)
                 .widthIn(max = 528.dp)
                 .fillMaxWidth()
@@ -148,10 +164,11 @@ fun Home(active: Boolean) {
                 .frame(C.panel, C.edge)
                 .padding(3.dp)
         ) {
-            val tab = (maxWidth - 46.dp) / 6
-            val compact = maxWidth < 408.dp || LocalDensity.current.fontScale > 1.2f
+            val tab = (maxWidth - 46.dp) / pages.size
+            val compact = tab < 60.dp || LocalDensity.current.fontScale > 1.2f
             Row(verticalAlignment = Alignment.CenterVertically) {
-                pages.forEachIndexed { i, name ->
+                pages.forEachIndexed { i, page ->
+                    val name = page.name
                     Column(
                         M.width(tab)
                             .height(44.dp)
@@ -170,7 +187,7 @@ fun Home(active: Boolean) {
                         Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                         Alignment.CenterHorizontally,
                     ) {
-                        Icon(icons[i], 20)
+                        Icon(icons.getOrElse(page.kind) { "grid" }, 20)
                         if (!compact) Txt(name, 10, C.muted)
                     }
                 }
@@ -203,7 +220,7 @@ fun Home(active: Boolean) {
             Box(
                 M.align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(if (pager.currentPage == 2) 18.dp else 36.dp)
+                    .height(if (pages[pager.currentPage].kind == 2) 18.dp else 36.dp)
                     .then(swipe),
                 Alignment.BottomCenter,
             ) {
@@ -233,8 +250,8 @@ fun Home(active: Boolean) {
                     val light = C == Light
                     listOf(
                             "Switch to " + (if (light) "dark" else "light") + " mode",
-                            "Desktop connection",
                             "Background settings",
+                            if (vm.refreshing) "Refreshing…" else "Refresh",
                         )
                         .forEachIndexed { i, name ->
                             Row(
@@ -244,73 +261,22 @@ fun Home(active: Boolean) {
                                         menu = false
                                         when (i) {
                                             0 -> vm.save("light" to !light)
-                                            1 -> sheet = "connection"
-                                            else -> sheet = "background"
+                                            1 -> sheet = "background"
+                                            2 -> vm.refreshLayout(bridge)
                                         }
                                     }
                                     .padding(horizontal = 12.dp),
                                 Arrangement.spacedBy(10.dp),
                                 Alignment.CenterVertically,
                             ) {
-                                Icon(listOf(if (light) "moon" else "sun", "wifi", "sliders")[i])
+                                Icon(listOf(if (light) "moon" else "sun", "sliders", "refresh")[i])
                                 Txt(name, 16)
                             }
                         }
                 }
             }
         }
-        when (sheet) {
-            "connection" -> Connection { sheet = "" }
-            "background" -> Library("background") { sheet = "" }
-        }
+        if (sheet == "background") Library("background") { sheet = "" }
         Alerts(active)
-    }
-}
-
-@Composable
-fun Connection(close: () -> Unit) {
-    val b = Link.current
-    val vm = VM.current
-    val scope = rememberCoroutineScope()
-    var host by remember { mutableStateOf(if (b.key == "") "" else b.host) }
-    var key by remember { mutableStateOf(b.key) }
-    var error by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    fun connect() {
-        busy = true
-        scope.launch {
-            try {
-                val link = Bridge.wifi(host, key)
-                link.get("/connection").getString("token")
-                vm.save("host" to link.host, "key" to link.key)
-                close()
-            } catch (e: Exception) {
-                error = e.message.orEmpty()
-            } finally {
-                busy = false
-            }
-        }
-    }
-    val permission =
-        rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-        ) {
-            if (it) connect() else error = "Allow local network access in Android settings."
-        }
-    Sheet("Desktop connection", close) {
-        Field("PC IPv4 address · default port 8765", host) { host = it }
-        Field("Wi-Fi key", key, true) { key = it }
-        if (error != "") Txt(error, 14, C.danger, lines = 3)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Key("Use USB", enabled = !busy) {
-                vm.save("host" to "", "key" to "")
-                close()
-            }
-            Key(if (busy) "Connecting…" else "Connect over Wi-Fi", "wifi", true, !busy) {
-                if (android.os.Build.VERSION.SDK_INT >= 37)
-                    permission.launch("android.permission.ACCESS_LOCAL_NETWORK")
-                else connect()
-            }
-        }
     }
 }

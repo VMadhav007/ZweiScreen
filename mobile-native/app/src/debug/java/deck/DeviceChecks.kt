@@ -26,20 +26,9 @@ class DeviceChecks : Instrumentation() {
                 val usb = Bridge()
                 check(usb.get("/connection").rows("shortcuts").isNotEmpty())
                 report.putString("USB", "OK")
-                val host = args.getString("host")!!
-                val key = args.getString("key")!!
-                val wifi = Bridge.wifi(host, key)
-                check(wifi.get("/connection").rows("shortcuts").isNotEmpty())
-                check(
-                    runCatching { wifi.copy(key = "0".repeat(32)).get("/connection") }
-                        .exceptionOrNull() is BridgeError
-                )
-                report.putString("WiFi", "OK including rejected key")
-                check(wifi.get("/media").s("source") == "Test player")
+                check(usb.get("/media").s("source") == "Test player")
                 targetContext.store.edit { p ->
                     p.clear()
-                    p[stringPreferencesKey("host")] = host
-                    p[stringPreferencesKey("key")] = key
                     val clip = File(targetContext.filesDir, "art/vtest_clip.mp4")
                     if (clip.exists()) {
                         p[stringPreferencesKey("mediaItems")] = clip.name

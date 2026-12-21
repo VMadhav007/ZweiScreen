@@ -11,9 +11,8 @@ class ProtocolTest {
 
     @Test
     fun restartAndRepeatedFields() = runBlocking {
-        val key = "5".repeat(32)
         val address = local().use { "127.0.0.1:${it.localPort}" }
-        val link = Bridge(address, key)
+        val link = Bridge(address.substringAfter(':').toInt())
         assertTrue(runCatching { link.get("/connection") }.isFailure)
         ServerSocket(address.substringAfter(':').toInt(), 4, InetAddress.getByName("127.0.0.1"))
             .use { server ->
@@ -55,7 +54,7 @@ class ProtocolTest {
                     }
                 assertEquals(
                     403,
-                    (runCatching { link.copy(key = "").get("/connection") }.exceptionOrNull()
+                    (runCatching { link.get("/connection") }.exceptionOrNull()
                             as BridgeError)
                         .status,
                 )
@@ -69,7 +68,7 @@ class ProtocolTest {
                     results[1]
                         .first
                         .containsAll(
-                            listOf("Host: $address", "X-PhoneDeck: app", "X-PhoneDeck-Key: $key")
+                            listOf("Host: $address", "X-PhoneDeck: app")
                         )
                 )
                 assertEquals(
@@ -84,7 +83,7 @@ class ProtocolTest {
     fun cancelLongPoll() = runBlocking {
         local().use { server ->
             server.soTimeout = 3000
-            val job = launch { Bridge("127.0.0.1:${server.localPort}").get("/media/events?since=") }
+            val job = launch { Bridge(server.localPort).get("/media/events?since=") }
             withContext(Dispatchers.IO) { server.accept() }
                 .use { socket ->
                     socket.soTimeout = 3000

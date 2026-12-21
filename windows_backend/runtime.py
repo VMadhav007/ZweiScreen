@@ -34,7 +34,7 @@ def run(operation, *args, timeout=5):
     with _lock:
         if _ready is None:
             _ready = Future()
-            Thread(target=_serve, args=(_ready,), daemon=True, name="PhoneDeck WinRT").start()
+            Thread(target=_serve, args=(_ready,), daemon=True, name="ZweiScreen WinRT").start()
         ready = _ready
     loop = ready.result(timeout=4)
     pending = asyncio.run_coroutine_threadsafe(operation(*args), loop)

@@ -19,7 +19,7 @@ class Mouse:
         try:
             from gi.repository import Gio, GLib
         except ImportError:
-            self.error = "Install python3-gi on the GNOME desktop and restart PhoneDeck."
+            self.error = "Install python3-gi on the GNOME desktop and restart ZweiScreen."
             return
         self.gio, self.glib = Gio, GLib
         self.error = "Mouse control requires the GNOME desktop session."

@@ -1,12 +1,14 @@
-# PhoneDeck Native
+# ZweiScreen
 
-PhoneDeck uses Kotlin and Jetpack Compose on Android 10 or later. The package name is `com.vmadhav007.phonedeck.nativeapp`. When switching from the original app, pair again and reimport media. Android keeps the two apps’ data separate.
+ZweiScreen uses Kotlin and Jetpack Compose on Android 10 or later. The package name is `com.vmadhav007.phonedeck.nativeapp`. The installation ID stays the same so signed updates retain settings and media. Connect the phone to the desktop bridge with a USB data cable and authorize debugging.
 
-See the [setup guide](../docs/guide.md) for USB, Wi-Fi and desktop controls. Allow notifications for timers and alarms. On Android 12 and later, enable Alarms & reminders for precise delivery. Reopen the app and reschedule alarms after a reboot.
+See the [setup guide](../docs/guide.md) for USB and desktop controls. Allow notifications for timers and alarms. On Android 12 and later, enable Alarms & reminders for precise delivery. Reopen the app and reschedule alarms after a reboot.
+
+The signed 1.3.0 release pairs over authorized USB. Unplug to use the same private Wi-Fi network and reconnect for USB priority. See [automatic connection setup](../README.md#automatic-usb-and-wi-fi).
 
 ## Controls
 
-Swipe horizontally between screens. Drag the bottom dock down to hide it and swipe up from the lower edge or tap the grip to restore it. Use **…** for theme, pairing and wallpaper. Long-press supported Dock tiles for devices and settings. Some actions affect the PC immediately.
+Swipe horizontally between screens. Drag the bottom dock down to hide it and swipe up from the lower edge or tap the grip to restore it. Use **…** for theme and wallpaper. Long-press supported Dock tiles for devices and settings. Some actions affect the PC immediately.
 
 Swipe vertically in Music for the vinyl turntable, turn the record to seek, and use Android Back to leave lyrics. Swipe vertically on the clock to change faces. Its toolbar selects time, stopwatch, alarm, Pomodoro, settings and fullscreen. In Media, import images or video using the folder. Swipe vertically to browse, expand to play and tap to exit. Media video includes audio. Wallpaper video is muted. Deleting a library item removes its private copy. Metrics has a right-hand rail for graphs, process groups and the touchpad. Tap with two fingers or in the bottom-right region for right click. Move two fingers to scroll.
 
@@ -16,7 +18,7 @@ Swipe vertically or open Clock settings to select World map, Analog, Flip, Secon
 
 ### Lyrics
 
-Tap Lyrics in Music. Swipe up to cycle through Constellation, Space, Pop, Orbit, Aura, Cover and Poster. Swipe down to go back one style. Android Back returns to Music. The last style is saved. Cover shows album art. Other modes use synchronized lyrics from the desktop bridge and estimate individual beats for line-only timing. Animation stops while paused or offscreen. The Android renderer uses a smaller glow texture and capped frame rates for older phones.
+Tap Lyrics in Music. Swipe up to cycle through Constellation, Space, Pop, Orbit, Aura, Cover and Poster. Swipe down to go back one style. Android Back returns to Music. The last style is saved. Poster pairs Prompt Black with Barlow Condensed SemiBold for connecting words. Cover shows album art. Other modes use synchronized lyrics from the desktop bridge and estimate individual beats for line-only timing. Animation stops while paused or offscreen. The Android renderer uses a smaller glow texture and capped frame rates for older phones.
 
 Typography Kubeon by Aexcos. World map uses AKONY by Vladimir Klenov. Seconds Ring uses Super Blocky. The bundled font notices are in the app assets.
 

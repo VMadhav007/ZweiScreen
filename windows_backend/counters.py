@@ -49,7 +49,7 @@ class Metrics:
             self.network, self.last = net, ticks
             # A slow or stalled WMI provider must never block the HTTP response.
             if self.worker is None or not self.worker.is_alive():
-                self.worker = Thread(target=self._sensor_worker, name="PhoneDeck sensors", daemon=True)
+                self.worker = Thread(target=self._sensor_worker, name="ZweiScreen sensors", daemon=True)
                 self.worker.start()
             if self.requests.empty():
                 self.requests.put_nowait(now)

@@ -6,6 +6,11 @@
 package deck
 
 import android.app.Application
+import android.content.pm.ActivityInfo
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.view.OrientationEventListener
+import android.view.View
 import android.content.Context
 import android.os.Bundle
 import android.view.WindowManager
@@ -64,6 +69,79 @@ class Deck(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val wallpaperRetry = MutableStateFlow(0)
+    private var wallpaperPending = false
+
+    init {
+        viewModelScope.launch {
+            val link = Bridge()
+            // Observe preference changes, not recompositions or playback updates.
+            val ids = store.data.map { it[stringPreferencesKey("background")].orEmpty() }
+                .distinctUntilChanged()
+            combine(ids, wallpaperRetry) { id, _ -> id }.conflate().collect { id ->
+                try {
+                    app.publishWallpaper(link, id)
+                    wallpaperPending = false
+                } catch (_: Exception) {
+                    ensureActive()
+                    // No retry loop while disconnected. A manual Refresh retries it.
+                    wallpaperPending = true
+                }
+            }
+        }
+        // Remove credentials left by upgrades from the wireless client.
+        viewModelScope.launch {
+            store.edit { prefs ->
+                for (name in listOf("host", "key", "usbOnly", "savedWifiHost", "savedWifiKey"))
+                    prefs.remove(stringPreferencesKey(name))
+            }
+        }
+    }
+
+    var refreshing by mutableStateOf(false)
+        private set
+
+    var transfer by mutableStateOf("")
+        private set
+
+    fun refreshLayout(bridge: Bridge) {
+        if (refreshing) return
+        refreshing = true
+        viewModelScope.launch {
+            val message = try {
+                val data = bridge.get("/layout")
+                if (wallpaperPending) wallpaperRetry.value++
+                val pages = parseLayout(data)
+                val art = data.remove("art") as? JSONObject
+                val raw = data.toString()
+                val unchanged = settings.value["deckLayout"] == raw
+                store.edit { it[stringPreferencesKey("deckLayout")] = raw }
+                val result = art?.let {
+                    getApplication<Application>().pullArt(bridge, it) { name -> transfer = name }
+                }
+                if (result != null) result
+                else if (art == null) "Layout refreshed. Update the PC bridge for media."
+                else if (unchanged) "Layout and media up to date"
+                else "Layout refreshed · ${pages.size} visible pages"
+            } catch (e: BridgeError) {
+                when (e.status) {
+                    404 -> "Update and restart the PC bridge, then tap Refresh"
+                    503 -> "Cannot read layout. Save it again in the PC editor."
+                    else -> "Bridge error ${e.status}. Previous layout kept."
+                }
+            } catch (e: Exception) {
+                ensureActive()
+                if (e is java.io.IOException) "Refresh failed. Check USB or Wi-Fi and the PC bridge."
+                else "Invalid layout. Previous layout kept."
+            } finally {
+                transfer = ""
+                refreshing = false
+            }
+            android.widget.Toast.makeText(getApplication<Application>(), message,
+                android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     var busy by mutableStateOf(false)
     var feedback by mutableStateOf("")
     var revision by mutableIntStateOf(0)
@@ -93,6 +171,12 @@ class Deck(app: Application) : AndroidViewModel(app) {
     }
 }
 
+internal fun landscapeSide(angle: Int): Int? = when (angle) {
+    in 60..120 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+    in 240..300 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    else -> null
+}
+
 class MainActivity : ComponentActivity() {
     private val model by viewModels<Deck>()
 
@@ -105,16 +189,14 @@ class MainActivity : ComponentActivity() {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
+        watchLegacyBars()
+        enterImmersive()
         setContent {
             val prefs by model.settings.collectAsStateWithLifecycle()
             val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
             val state by lifecycle.currentStateFlow.collectAsState()
             val active = state.isAtLeast(Lifecycle.State.RESUMED)
-            val host = prefs["host"].orEmpty()
-            val bridge =
-                remember(host, prefs["key"]) {
-                    if (host.isBlank()) Bridge() else Bridge(host, prefs["key"].orEmpty())
-                }
+            val bridge = remember { Bridge() }
             CompositionLocalProvider(
                 VM provides model,
                 Pref provides prefs,
@@ -127,15 +209,98 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // A 180° turn can change the display without recreating the activity or changing focus.
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) = Unit
+        override fun onDisplayRemoved(id: Int) = Unit
+        override fun onDisplayChanged(id: Int) {
+            if (window.decorView.display?.displayId == id) {
+                val rotation = window.decorView.display?.rotation
+                if (rotation != lastRotation) {
+                    lastRotation = rotation
+                    restoreImmersive()
+                }
+            }
+        }
+    }
+    private var lastRotation: Int? = null
+
+    // Some devices ignore sensorLandscape with system rotation locked. Keep the
+    // last landscape side through upright and flat positions on handheld phones.
+    private val orientation by lazy {
+        object : OrientationEventListener(this) {
+            override fun onOrientationChanged(angle: Int) {
+                val side = landscapeSide(angle) ?: return
+                if (requestedOrientation != side) requestedOrientation = side
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, null)
+        @Suppress("DEPRECATION")
+        val rotation = windowManager.defaultDisplay.rotation
+        val quarterTurn = rotation == android.view.Surface.ROTATION_90 ||
+            rotation == android.view.Surface.ROTATION_270
+        val landscape = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (landscape == quarterTurn && orientation.canDetectOrientation())
+            orientation.enable()
+        restoreImmersive()
+    }
+
+    override fun onPause() {
+        orientation.disable()
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
+        window.decorView.removeCallbacks(hideBars)
+        super.onPause()
+    }
+
     override fun onWindowFocusChanged(focus: Boolean) {
         super.onWindowFocusChanged(focus)
-        if (focus)
+        if (focus) restoreImmersive()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun watchLegacyBars() {
+        if (Build.VERSION.SDK_INT >= 30) return
+        val mask = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        window.decorView.setOnSystemUiVisibilityChangeListener { flags ->
+            // Sticky transient swipes retain the hide flags. Recover if Android clears them.
+            if (flags and mask != mask && hasWindowFocus()) {
+                window.decorView.removeCallbacks(hideBars)
+                window.decorView.postDelayed(hideBars, 1200)
+            }
+        }
+    }
+
+    private val hideBars = Runnable {
+        if (hasWindowFocus() && !isFinishing && !isDestroyed) enterImmersive()
+    }
+
+    private fun restoreImmersive() {
+        enterImmersive()
+        // MIUI can reset visibility after the first window layout on rotation.
+        window.decorView.removeCallbacks(hideBars)
+        window.decorView.postDelayed(hideBars, 450)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun enterImmersive() {
+        if (Build.VERSION.SDK_INT < 30) {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        } else {
             WindowCompat.getInsetsController(window, window.decorView).apply {
-                systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 hide(WindowInsetsCompat.Type.systemBars())
             }
+        }
     }
+
 }
 
 val VM = staticCompositionLocalOf<Deck> { error("missing model") }
@@ -288,7 +453,10 @@ fun Key(
 }
 
 @Composable
-fun Field(label: String, value: String, secret: Boolean = false, change: (String) -> Unit) {
+fun Field(
+    label: String, value: String, secret: Boolean = false,
+    change: (String) -> Unit,
+) {
     Txt(label, 12, C.muted, mono)
     BasicTextField(
         value,
@@ -448,10 +616,36 @@ fun feed(path: String, ms: Long, enabled: Boolean = true): Reading {
     return reading
 }
 
+val PanelLoading = staticCompositionLocalOf<MutableState<String>> { error("Missing loading overlay") }
+
 @Composable
-fun Loader() {
+fun ShowLoading(message: String) {
+    val loading = PanelLoading.current
+    if (Active.current && message.isNotEmpty()) {
+        DisposableEffect(loading, message) {
+            loading.value = message
+            onDispose { loading.value = "" }
+        }
+    }
+}
+
+@Composable
+fun BoxScope.LoadingOverlay(message: String) {
+    Box(
+        M.matchParentSize().background(Color.Black.copy(alpha = .32f)).semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = message
+        },
+        Alignment.Center,
+    ) {
+        Loader()
+    }
+}
+
+@Composable
+private fun Loader() {
     val ink = C.text
-    val active = Active.current && Motion.current
+    val active = Motion.current
     val wave = remember { Animatable(0f) }
     LaunchedEffect(active) {
         if (active) wave.animateTo(1f, infiniteRepeatable(tween(2025, easing = LinearEasing)))

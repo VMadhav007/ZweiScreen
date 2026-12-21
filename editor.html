@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZweiScreen · Page editor</title><link rel="stylesheet" href="editor.css"><script defer src="editor.js"></script></head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="10" fill="currentColor"/><path d="M10 10h17l-4 5H7zm2 11L21 10h6L14 26H8zm1 0h16l-4 5H9z" fill="#171327"/></svg>ZweiScreen</div>
+<div class="toolbar">
+<strong>Layout editor</strong><div class="fill"></div>
+<span id="status" role="status">Connecting…</span>
+<button id="undo" data-icon="undo" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
+<button id="redo" data-icon="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"></button>
+<i class="divider"></i>
+<button id="theme" aria-label="Switch theme"></button>
+<button id="save" data-icon="save" class="primary">Save layout</button>
+</div>
+</header>
+<main hidden>
+<aside class="rail">
+<div class="line"><h2>Pages</h2><small id="count"></small></div>
+<div id="pages"></div>
+<button id="add" data-icon="plus">New grid page</button>
+<div class="tools">
+<h2>Library</h2>
+<button aria-label="Background and media" title="Background and media" id="openArt" data-icon="Media">Background &amp; media</button>
+<button aria-label="Desktop apps" title="Desktop apps" id="manageApps" data-icon="apps">Desktop apps</button>
+</div>
+<div class="files">
+<button aria-label="Import" title="Import" id="importFile" data-icon="upload">Import</button><input id="file" hidden type="file" accept=".json">
+<button aria-label="Export" title="Export" id="download" data-icon="download">Export</button>
+</div>
+</aside>
+<section id="workspace">
+<div id="stage">
+<div class="stageHead"><h1 id="title"></h1><span id="badge"></span><div class="fill"></div><button id="expand" data-icon="expand" title="Expand preview" aria-label="Expand preview"></button></div>
+<div id="phoneArea">
+<div id="device"><div id="wall"></div><div id="canvas"></div><div id="nav"></div></div>
+<div class="under"><span id="mode" data-icon="phone"></span><small id="wallSource"></small><div class="fill"></div><small id="previewNote"></small></div>
+</div>
+<div id="hint"></div>
+</div>
+<div id="library">
+<div class="line"><div class="tabs"><button id="widgetTab" aria-pressed="true">Widgets</button><button id="shortcutTab" aria-pressed="false">Desktop shortcuts</button></div><button id="addApp" data-icon="plus" hidden>Add app</button></div>
+<div id="widgets" class="palette"></div><div id="shortcutPanel" hidden><input id="filter" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts"><div id="customShortcuts" class="palette"></div><div id="shortcuts" class="palette"></div><small id="emptySearch" hidden>No matching shortcuts</small></div></div>
+</section>
+<aside class="properties">
+<div id="inspector" hidden><div class="line"><h2>Widget settings</h2><button id="deselect" data-icon="close" aria-label="Deselect widget"></button></div>
+<strong id="action"></strong>
+<label>Widget label<input id="label" maxlength="24"></label>
+<div class="line"><label>Width<select id="w"></select></label><label>Height<select id="h"></select></label></div>
+<label>Accent<select id="color"><option>Mint</option><option>Blue</option><option>Coral</option><option>Gold</option></select></label>
+<div id="swatches"></div>
+<button id="deleteTile" data-icon="trash" class="danger">Remove widget</button><hr></div>
+<div class="line"><h2>Page settings</h2><span data-icon="sliders"></span></div>
+<label>Navigation label<input id="name" maxlength="12"></label>
+<label class="switch">Show on phone<input type="checkbox" role="switch" id="visible"></label>
+<hr>
+<div class="line"><strong>Page order</strong><small id="position"></small></div>
+<div class="line order"><button id="up" data-icon="up">Up</button><button id="down" data-icon="down">Down</button></div>
+<div id="gridActions"><button id="duplicate" data-icon="copy">Duplicate page</button><button id="remove" data-icon="trash" class="danger">Delete page</button></div>
+<div class="sync"><strong data-icon="refresh">Sync to phone</strong><p>Save your layout, then tap <b>⋯ → Refresh</b> in ZweiScreen over USB or Wi-Fi.</p></div>
+<button id="reset" data-icon="reset">Restore defaults</button>
+</aside>
+</main>
+<div id="notice" role="alert" hidden></div>
+<dialog id="pick" aria-label="Add widget"></dialog>
+<dialog id="artDialog" aria-labelledby="artTitle">
+<div class="line"><h2 id="artTitle">Background &amp; media</h2><button id="closeArt" aria-label="Close media" data-icon="close"></button></div>
+<p>Choose files for ZweiScreen on your phone. Changes save separately from the layout. Tap <strong>⋯ → Refresh</strong> on your phone to apply them over USB or Wi-Fi.</p>
+<fieldset id="artControls">
+<div class="artUpload">
+<label>Send to<select id="artKind"><option value="background">Background library</option><option value="media">Media library</option><option value="both">Both libraries</option></select></label>
+<label><input type="checkbox" checked id="artSelect"> Display the first file after Refresh</label>
+<input id="artFiles" hidden type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4">
+<button class="primary" id="chooseArt" data-icon="plus"> Add files from PC</button>
+<small>JPEG, PNG, GIF, WebP or MP4 · Up to 1 GiB per file</small>
+</div>
+<div class="line"><h3>PC collection</h3><button id="plainArt">Use plain background</button></div>
+<div id="artSummary"></div>
+<div id="artList"></div>
+</fieldset>
+<div id="artStatus" role="status"></div>
+</dialog>
+<dialog id="applications" aria-labelledby="appTitle">
+<div class="line"><h2 id="appTitle">Desktop applications</h2><button id="closeApps" aria-label="Close" data-icon="close"></button></div>
+<p>Added apps appear in the phone Dock immediately. Drag them from Desktop shortcuts onto a grid to use them there.</p>
+<form id="appForm">
+<label>Find an installed app<input type="search" id="appSearch" placeholder="Search this PC" autocomplete="off"></label>
+<div id="appList"></div>
+<label>Application path<input id="appPath" required placeholder="Or paste an absolute executable path" autocomplete="off"></label>
+<label>Shortcut name<input id="appName" required maxlength="32" placeholder="Name shown on the phone"></label>
+<div class="line"><small>No command-line arguments</small><button class="primary" id="register">Add shortcut</button></div>
+</form>
+<div id="appStatus" role="status"></div>
+<div id="registered"></div>
+</dialog></body></html>

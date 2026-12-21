@@ -1,4 +1,4 @@
-"""Deliver desktop playback changes and on-demand lyrics over PhoneDeck HTTP."""
+"""Deliver desktop playback changes and on-demand lyrics over ZweiScreen HTTP."""
 import colorsys
 import hashlib
 import json
@@ -133,7 +133,7 @@ class PlaybackBase:
     def wait(self, since):
         with self.changed:
             if self._listen and self.worker is None and not self.closed:
-                self.worker = Thread(target=self._listen, name="PhoneDeck MPRIS", daemon=True)
+                self.worker = Thread(target=self._listen, name="ZweiScreen MPRIS", daemon=True)
                 self.worker.start()
             if since == self._token() and self.reading:
                 period = PLAYING_CORRECTION if self.reading.get("status") == "Playing" else IDLE_CORRECTION

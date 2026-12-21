@@ -11,7 +11,8 @@ if errorlevel 1 (
     if errorlevel 1 goto failed
     copy /y requirements-windows.txt ".venv\installed-windows.txt" >nul
 )
-".venv\Scripts\python.exe" phonedeck.py %*
+if /i "%~1"=="--setup-only" exit /b 0
+".venv\Scripts\python.exe" zweiscreen.py %*
 if errorlevel 1 goto failed
 exit /b 0
 :failed

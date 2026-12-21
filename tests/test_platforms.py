@@ -12,7 +12,7 @@ from types import SimpleNamespace as Record
 from unittest.mock import AsyncMock, Mock, patch
 from urllib.parse import urlencode
 
-import phonedeck
+import zweiscreen
 from monitor_core import MonitorConflict
 from playback_core import artwork_palette
 from windows_backend import devices, media, mouse, monitor
@@ -22,7 +22,7 @@ class Selection(unittest.TestCase):
     def test_only_native_providers_loaded(self):
         # A fresh interpreter checks the actual entry point before test imports.
         subprocess.run([sys.executable, "-c", """
-import sys, phonedeck
+import sys, zweiscreen
 if sys.platform == 'win32':
     assert not set(sys.modules).intersection({'desktop_media', 'desktop_mouse', 'desktop_monitor',
         'desktop_devices', 'desktop_radios', 'pc_processes', 'pc_metrics', 'desktop_playback',
@@ -39,17 +39,16 @@ import asyncio, ctypes, http.server, sys, urllib.request, shutil, types
 shutil.which = lambda name: None
 sys.modules["psutil"] = types.ModuleType("psutil")
 sys.platform = 'win32'
-import phonedeck
-assert phonedeck.Mouse.__module__ == 'windows_backend.mouse'
-assert phonedeck.Monitor.__module__ == 'windows_backend.monitor'
+import zweiscreen
+assert zweiscreen.Mouse.__module__ == 'windows_backend.mouse'
+assert zweiscreen.Monitor.__module__ == 'windows_backend.monitor'
 assert not any(m.startswith(('desktop_', 'pc_')) and m != 'desktop_lyrics' for m in sys.modules)
 assert 'winrt' not in sys.modules and 'gi' not in sys.modules
 """], check=True)
 
     def test_local_connection_and_authentication(self):
-        with phonedeck.ThreadingHTTPServer(("127.0.0.1", 0), phonedeck.Panel) as server:
+        with zweiscreen.ThreadingHTTPServer(("127.0.0.1", 0), zweiscreen.Panel) as server:
             server.token = "test"
-            server.wifi_key = None
             server.mouse = Record(error=None)
             Thread(target=server.serve_forever, daemon=True).start()
             try:
@@ -70,10 +69,10 @@ assert 'winrt' not in sys.modules and 'gi' not in sys.modules
                 labels = {item["label"] for item in data["shortcuts"]}
                 self.assertTrue({"Files", "Mute", "Wi-Fi", "Bluetooth", "Snip"} <= labels)
                 self.assertEqual(request("/launch", {"app": "Lock", "token": "wrong"})[0], 403)
-                server.wifi_key = "key"
-                self.assertEqual(request("/connection")[0], 403)
-                headers = {"X-PhoneDeck": "app", "X-PhoneDeck-Key": "key"}
-                self.assertEqual(request("/devices", {"token": "test", "password": "secret"}, headers)[0], 403)
+                for path in ("/pair", "/approve"):
+                    self.assertEqual(request(path, {"token": "test"})[0], 404)
+                for extra in ({"Origin": "https://example.org"}, {"Host": "other"}):
+                    self.assertEqual(request("/connection", headers={"X-PhoneDeck": "app", **extra})[0], 403)
             finally:
                 server.shutdown()
 
@@ -192,9 +191,9 @@ class NativeWindows(unittest.TestCase):
         self.assertGreaterEqual(runtime.run(probe, timeout=10), 0)
 
     def test_native_readings(self):
-        metrics = phonedeck.pc_metrics.Metrics()
+        metrics = zweiscreen.pc_metrics.Metrics()
         self.assertGreater(metrics.sample()["memoryTotal"], 0)
-        processes = phonedeck.Processes()
+        processes = zweiscreen.Processes()
         self.assertGreater(processes.sample()["count"], 0)
 
 

@@ -1,0 +1,45 @@
+# ZweiScreen page editor
+
+Open [the editor](http://127.0.0.1:8766/) on your PC. It starts with the bridge. You can design layouts while the phone is disconnected.
+
+1. Drag page names to reorder them. Rename or hide built-in screens without changing their internal controls. Keep one to eight pages visible. The first visible page opens when a new layout loads.
+2. Select **New grid page** for a custom landscape page. Click or drag widgets and shortcuts onto the 6 × 3 grid. Select a tile to change its label, accent, width and height. Drag it or click an empty cell to move it. Preview numbers are examples.
+3. Choose **Save layout**. Open the three-dot menu and tap **Refresh** over USB or Wi-Fi. Layouts are fetched only on request. The app stays in landscape. Turn the phone 180° to switch sides. Swipe from the edge to reveal Android controls temporarily. You can close the browser tab after saving. The phone caches the last layout. Desktop actions and live PC readings need the bridge.
+4. **Export** downloads the current draft as JSON. **Import** loads a validated draft. **Restore defaults** brings back the original six tabs. Save to apply either change. The PC stores the shared layout in `~/.zweiscreen/layout.json`. All phones using this bridge receive the same layout.
+
+If **Refresh** asks for an update, install the latest APK and rerun the desktop installer.
+
+The editor listens only on PC loopback port 8766. Only the bridge port 8765 is forwarded over USB. Custom buttons use existing desktop shortcuts, including lock and display controls. Check imported labels and actions before saving.
+
+### Editor controls
+
+Use the sun or moon in the toolbar to change the editor theme. The browser remembers your choice independently of the phone. Built-in previews are illustrations, and widget readings are examples. The expand button enlarges the preview. Press Escape to leave it.
+
+Click an empty grid cell to choose a widget or drag one from the library. With a tile selected, use the arrow keys to move it, Delete to remove it and Escape to return to page settings. Use Ctrl+Z to undo, Ctrl+Shift+Z to redo and Ctrl+S to save. On a Mac use Command in place of Ctrl.
+
+### Send backgrounds and media from your PC
+
+Open [the editor](http://127.0.0.1:8766/) and choose **Background & media**.
+
+1. Choose **Background library**, **Media library** or **Both libraries**. Leave **Display the first file after Refresh** checked to select the first upload. Uncheck it to add files without replacing your current selection.
+2. Click **Add files from PC** and choose one or more JPEG, PNG, GIF, WebP or MP4 files, up to 1 GiB each. For video, use a phone-compatible codec such as H.264 in MP4. Files save on the PC independently of the page layout.
+3. In the Android app, tap **⋯ → Refresh** with the bridge connected. Keep the phone connected while files transfer. Retry Refresh after an interruption. Completed files stay on the phone for offline playback.
+4. Use **Set background**, **Show in Media** or **Use plain background** in the editor to request a new selection. Refresh again on the phone. A later manual selection on the phone stays in place until you send another selection from the PC.
+
+The PC collection contains only files added from this computer. Phone originals stay on the phone. The editor receives a preview of the active background as described below. **Remove** deletes the staged PC copy and cancels future transfers of that file. It leaves the original file and existing phone copies in place. Delete a phone copy using its on-device library. The PC stores the collection in `~/.zweiscreen/art`. The collection is separate from JSON layout exports and applies to any phone that refreshes through this bridge.
+
+The bridge sends file information only on manual Refresh. Transfers use bounded buffers and SHA-256 verification. Both libraries can share one file. The editor reads previews only on request. The same transfer implementation runs on Linux and Windows without a platform-specific media service or a background file watcher.
+
+### Follow the phone background in the editor
+
+With the bridge connected, changing the background in ZweiScreen updates the web layout preview automatically. The app checks the selection at startup and when it changes. The visible editor listens for changes without polling. If you changed the background while disconnected, reconnect and tap **⋯ → Refresh** on the phone.
+
+For a background already staged on the PC, the phone sends only its ID. Otherwise it sends a small JPEG preview, including a single frame for video. The bridge keeps only the latest report in `~/.zweiscreen/phone-wallpaper.json`. Choosing plain replaces the previous preview. Layout downloads still require manual Refresh.
+
+### Add your own applications
+
+In the PC editor, choose **Desktop apps**. Search installed applications, select a result, adjust its shortcut name and click **Add shortcut**. You can also paste an absolute path to an executable, a Linux .desktop launcher or a Windows .lnk shortcut. Use the path alone, without quotes or arguments. Linux discovery uses python3-gi and desktop launchers use gio.
+
+The Dock picks up registered apps automatically. For a custom grid, drag the new shortcut from **Desktop shortcuts**, save the layout and tap **⋯ → Refresh** on the phone. To unregister an app, remove its tiles, save the layout and use **Remove** in **Desktop apps**. This leaves the installed application untouched.
+
+App paths stay on the PC in `~/.zweiscreen/applications.json`. Exported layouts contain shortcut names only. Register the same names on another PC before importing the layout.

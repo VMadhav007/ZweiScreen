@@ -1,18 +1,19 @@
+import custom_apps
+import deck_layout
 import argparse
-import ipaddress
 import json
 from contextlib import ExitStack, closing
 
 import secrets
+import selectors
 import socket
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
-from usb import maintain_usb_forward
+from usb import maintain_connection
 
 # Select once, before importing anything that talks to the desktop.
 if sys.platform == "win32":
@@ -48,9 +49,13 @@ from monitor_core import MonitorError, MonitorConflict
 from mouse_protocol import MouseError
 
 
+def shortcuts_for_pc():
+    return {**custom_apps.commands(), **apps}
+
+
 class Panel(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
-        if code != 200 or (self.command != "GET" and self.path != "/mouse"):
+        if code != 200 or (self.command != "GET" and self.path not in ("/mouse", "/wallpaper")):
             super().log_request(code, size)
 
     def respond(self, status, payload):
@@ -75,23 +80,50 @@ class Panel(BaseHTTPRequestHandler):
             self.protocol_version = type(self).protocol_version
 
     def valid_client(self):
-        # A browser cannot send this header cross-origin without a successful preflight.
-        if self.headers.get("X-PhoneDeck") != "app" or self.headers.get("Origin"):
-            return False
-        if self.headers.get("Host") != f"{self.server.server_address[0]}:{self.server.server_port}":
-            return False
-        key = self.server.wifi_key
-        if key is None:
-            return self.client_address[0] == "127.0.0.1"
-        supplied = self.headers.get("X-PhoneDeck-Key", "")
-        return supplied.isascii() and secrets.compare_digest(supplied, key)
+        if hasattr(self.server, "wifi_key"):
+            key = self.headers.get("X-Zwei-Key", "")
+            valid = (
+                self.server.active and self.headers.get("X-PhoneDeck") == "app"
+                and not self.headers.get("Origin") and key.isascii()
+                and secrets.compare_digest(key, self.server.wifi_key)
+            )
+            if valid and self.request_version == "HTTP/1.1":
+                self.protocol_version = "HTTP/1.1"
+                self.close_connection = self.headers.get("Connection", "").lower() == "close"
+            return valid
+        # ADB reverse on loopback. Reject browser-originated requests.
+        return (
+            self.client_address[0] == "127.0.0.1"
+            and self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+            and self.headers.get("X-PhoneDeck") == "app"
+            and not self.headers.get("Origin")
+        )
 
     def do_GET(self):
         if not self.valid_client():
-            return self.respond(403, {"error": "Check your PhoneDeck connection settings and Wi-Fi key."})
+            return self.respond(403, {"error": "ZweiScreen authentication required."})
+        if self.path.startswith("/wallpaper/"):
+            import wallpaper_sync
+            try:
+                state = wallpaper_sync.status(self.path[11:])
+                return self.respond(200, dict(state, token=self.server.token))
+            except (ValueError, OSError):
+                return self.respond(400, {"error": "Wallpaper state unavailable."})
+        if self.path.startswith("/art/"):
+            import pc_art
+            return pc_art.serve(self, self.path[5:])
+        if self.path == "/layout":
+            try:
+                data = deck_layout.read(shortcuts_for_pc())
+                if self.headers.get("X-Zwei-Art") == "1":
+                    import pc_art
+                    data = dict(data, art=pc_art.manifest())
+                return self.respond(200, data)
+            except (OSError, ValueError, RecursionError):
+                return self.respond(503, {"error": "Cannot read deck layout."})
         if self.path in ("/connection", "/connection?radios=1"):
             shortcuts = []
-            for label, command in apps.items():
+            for label, command in shortcuts_for_pc().items():
                 shortcut = {
                     "label": label,
                     "available": bool(command) or desktop_radios.available(label),
@@ -147,21 +179,26 @@ class Panel(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.valid_client():
-            return self.respond(403, {"error": "Check your PhoneDeck connection settings and Wi-Fi key."})
-        if self.path not in ("/launch", "/media", "/monitor", "/mouse", "/processes/end", "/devices"):
+            return self.respond(403, {"error": "ZweiScreen authentication required."})
+        if self.path not in ("/wallpaper", "/launch", "/media", "/monitor", "/mouse", "/processes/end", "/devices"):
             return self.respond(404, {"error": "Unknown endpoint."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= (1024 * 1024 if self.path == "/processes/end" else 2048):
+            if not 0 < length <= (1024 * 1024 if self.path in ("/processes/end", "/wallpaper") else 2048):
                 raise ValueError
             fields = parse_qs(self.rfile.read(length).decode("ascii"))
         except ValueError:
             return self.respond(400, {"error": "Invalid form."})
         if fields.get("token") != [self.server.token]:
             return self.respond(403, {"error": "The desktop bridge restarted. Try again."})
+        if self.path == "/wallpaper":
+            import wallpaper_sync
+            try:
+                wallpaper_sync.publish(fields.get("id", [""])[0], fields.get("still", [""])[0])
+                return self.respond(200, {})
+            except (ValueError, OSError):
+                return self.respond(400, {"error": "Cannot save wallpaper preview."})
         if self.path == "/devices":
-            if self.server.wifi_key and fields.get("password"):
-                return self.respond(403, {"error": "Use USB to enter a new desktop Wi-Fi password."})
             try:
                 return self.respond(200, desktop_devices.command(fields))
             except ValueError:
@@ -221,7 +258,7 @@ class Panel(BaseHTTPRequestHandler):
                 "enabled": enabled,
             })
         else:
-            command = apps.get(label)
+            command = shortcuts_for_pc().get(label)
         if not command:
             return self.respond(400, {"error": "Shortcut unavailable."})
         try:
@@ -239,26 +276,41 @@ class Panel(BaseHTTPRequestHandler):
         return self.respond(200, {"message": message})
 
 
+def serve_desktop(bridge, editor_port=8766):
+    """Wait for either loopback endpoint without a polling loop or second process."""
+    from editor import Editor
+    with ExitStack() as stack:
+        selector = stack.enter_context(selectors.DefaultSelector())
+        selector.register(bridge, selectors.EVENT_READ)
+        try:
+            web = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", editor_port), Editor))
+        except OSError as error:
+            print(f"Editor unavailable on port {editor_port}: {error}", file=sys.stderr)
+        else:
+            selector.register(web, selectors.EVENT_READ)
+            print(f"ZweiScreen editor at http://127.0.0.1:{web.server_port}/", flush=True)
+        while True:
+            for ready, _ in selector.select():
+                server = ready.fileobj
+                server.timeout = 0
+                server.handle_request()
+
+
 def main():
+    if sys.platform == "win32" and sys.stderr is None:
+        # pythonw has no console. HTTPServer writes request diagnostics to stderr.
+        import os
+        sys.stderr = sys.stdout = open(os.devnull, "w")
     if sys.platform == "linux":
         # Linux process monitors read the main thread's comm name.
         from ctypes import CDLL
         pr_set_name = 15
-        CDLL(None).prctl(pr_set_name, b"PhoneDeck", 0, 0, 0)
+        CDLL(None).prctl(pr_set_name, b"ZweiScreen", 0, 0, 0)
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--wifi", metavar="PC_IPV4",
-                        help="Also listen on this LAN IPv4 address with a Wi-Fi pairing key.")
-    parser.add_argument("--usb", action="store_true", help="Use automatic ADB forwarding (the default).")
+    parser.add_argument("--usb", action="store_true", help="Use USB only and disable Wi-Fi.")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    if args.wifi:
-        try:
-            address = ipaddress.IPv4Address(args.wifi)
-        except ValueError:
-            parser.error("--wifi requires the PC's LAN IPv4 address")
-        if address.is_loopback or address.is_unspecified or address.is_multicast:
-            parser.error("--wifi requires a specific LAN interface address")
 
     with ExitStack() as stack:
         if sys.platform == "win32":
@@ -271,23 +323,9 @@ def main():
         server.mouse = mouse
         server.playback = stack.enter_context(closing(PlaybackFeed()))
         server.token = secrets.token_hex(32)
-        server.wifi_key = None
-        if args.wifi:
-            wifi = stack.enter_context(ThreadingHTTPServer((args.wifi, server.server_port), Panel))
-            wifi.processes = server.processes
-            wifi.metrics = server.metrics
-            wifi.monitor = server.monitor
-            wifi.mouse = server.mouse
-            wifi.playback = server.playback
-            wifi.token = server.token
-            wifi.wifi_key = secrets.token_hex(16)
-            Thread(target=wifi.serve_forever, daemon=True).start()
-            stack.callback(wifi.shutdown)
-            print(f"PhoneDeck Wi-Fi address: {args.wifi}:{wifi.server_port}", flush=True)
-            print(f"PhoneDeck Wi-Fi key: {wifi.wifi_key}", flush=True)
-        print(f"PhoneDeck bridge listening on 127.0.0.1:{server.server_port}.", flush=True)
-        with maintain_usb_forward(server.server_port):
-            server.serve_forever()
+        print(f"ZweiScreen USB listening on 127.0.0.1:{server.server_port}.", flush=True)
+        stack.enter_context(maintain_connection(server, automatic=not args.usb))
+        serve_desktop(server)
 
 
 if __name__ == "__main__":

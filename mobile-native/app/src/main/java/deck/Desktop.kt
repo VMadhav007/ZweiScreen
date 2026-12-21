@@ -221,11 +221,15 @@ fun Devices(item: JSONObject, close: () -> Unit, settings: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var network by remember { mutableStateOf<JSONObject?>(null) }
     var password by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf("Scanning…") }
     val scope = rememberCoroutineScope()
     fun request(choice: JSONObject? = null) {
         busy =
-            if (choice == null) "Scanning…"
+            if (choice == null) when (kind) {
+                "wifi" -> "Searching for Wi-Fi networks…"
+                "bluetooth" -> "Searching for Bluetooth devices…"
+                else -> "Finding audio outputs…"
+            }
             else if (kind == "bluetooth") "Pairing… Check the desktop for prompts."
             else "Connecting…"
         error = ""
@@ -249,6 +253,7 @@ fun Devices(item: JSONObject, close: () -> Unit, settings: () -> Unit) {
         }
     }
     LaunchedEffect(kind) { request() }
+    ShowLoading(busy)
     Sheet(
         when (kind) {
             "wifi" -> "Wi-Fi networks"
@@ -258,14 +263,11 @@ fun Devices(item: JSONObject, close: () -> Unit, settings: () -> Unit) {
         close,
     ) {
         if (error != "") Txt(error, 14, C.danger, lines = 4)
-        if (busy != "") {
-            Loader()
-            Txt(busy)
-        } else if (network != null) {
+        if (network != null) {
             Field(network!!.s("label"), password, true) { password = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Key("Connect", enabled = password != "") { request(network) }
-                Key("Back") {
+                Key("Connect", enabled = busy.isEmpty() && password != "") { request(network) }
+                Key("Back", enabled = busy.isEmpty()) {
                     network = null
                     password = ""
                     error = ""
@@ -273,22 +275,23 @@ fun Devices(item: JSONObject, close: () -> Unit, settings: () -> Unit) {
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Key("Scan again", "scan") { request() }
+                Key("Scan again", "scan", enabled = busy.isEmpty()) { request() }
                 if (item.optBoolean("settingsAvailable"))
-                    Key("Desktop settings", "sliders", click = settings)
+                    Key("Desktop settings", "sliders", enabled = busy.isEmpty(), click = settings)
             }
-            if (items.isEmpty()) Txt("No devices or networks found.")
+            if (items.isEmpty()) {
+                if (busy.isNotEmpty()) Spacer(M.height(90.dp))
+                else if (error.isEmpty()) Txt("No devices or networks found.")
+            }
             items.forEach { device ->
                 val selected = device.optBoolean("selected")
                 val enabled = !selected && device.optBoolean("selectable", true)
                 Row(
                     M.fillMaxWidth()
                         .frame(C.raised, C.line)
-                        .clickable(enabled = enabled) {
+                        .clickable(enabled = enabled && busy.isEmpty()) {
                             if (device.optBoolean("passwordRequired")) {
-                                if (b.key != "")
-                                    error = "Use USB to enter a new desktop Wi-Fi password."
-                                else network = device
+                                network = device
                             } else request(device)
                         }
                         .padding(10.dp),
@@ -331,12 +334,17 @@ fun Monitor() {
     val v = d.optInt("brightness") / max.toFloat()
     fun command(action: String, value: String) =
         vm.send(b, "/monitor", listOf("action" to action, "value" to value))
+    ShowLoading(
+        when {
+            vm.busy -> "Applying monitor settings…"
+            d.length() == 0 && reading.error.isEmpty() -> "Reading monitor…"
+            else -> ""
+        }
+    )
     val status =
         reading.error.ifBlank {
             vm.feedback.ifBlank {
                 when {
-                    vm.busy -> "Applying…"
-                    d.length() == 0 -> "Reading monitor…"
                     d.s("mode") == "unknown" -> "Unknown game mode"
                     else -> ""
                 }
@@ -347,7 +355,6 @@ fun Monitor() {
         Arrangement.spacedBy(8.dp),
     ) {
         if (status != "") Txt(status, 13, C.danger, m = M.align(Alignment.End), lines = 2)
-        if (vm.busy || (d.length() == 0 && reading.error == "")) Loader()
         CompositionLocalProvider(Theme provides Dark) {
             repeat(2) { row ->
                 Row(M.weight(1f), Arrangement.spacedBy(8.dp)) {

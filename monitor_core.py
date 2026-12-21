@@ -47,7 +47,7 @@ class PictureProfile:
         except FileNotFoundError:
             return None
         except (OSError, ValueError, KeyError, TypeError) as error:
-            raise MonitorError("PhoneDeck could not read the saved monitor profile.") from error
+            raise MonitorError("ZweiScreen could not read the saved monitor profile.") from error
 
     def save_profile(self, standard, custom):
         temporary = None
@@ -59,7 +59,7 @@ class PictureProfile:
                 json.dump({"standard": standard, "custom": custom}, stream)
             temporary.replace(self.profile)
         except OSError as error:
-            raise MonitorError("PhoneDeck could not save the monitor profile.") from error
+            raise MonitorError("ZweiScreen could not save the monitor profile.") from error
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
@@ -84,7 +84,7 @@ class PictureProfile:
         try:
             self.profile.unlink(missing_ok=True)
         except OSError as error:
-            raise MonitorError("PhoneDeck could not clear the saved monitor profile.") from error
+            raise MonitorError("ZweiScreen could not clear the saved monitor profile.") from error
 
 
 def picture_matches(readings, picture):
@@ -175,11 +175,11 @@ class MonitorBase:
                 display.switch(fps2)
             source = display.read("F9", *PICTURE)
             if source["F9"][0] != fps2:
-                raise MonitorConflict("The monitor left FPS2 while PhoneDeck was reading it.")
+                raise MonitorConflict("The monitor left FPS2 while ZweiScreen was reading it.")
             display.switch(standard)
             base = display.read("F9", *PICTURE)
             if base["F9"][0] != standard:
-                raise MonitorConflict("The monitor left Standard while PhoneDeck was reading it.")
+                raise MonitorConflict("The monitor left Standard while ZweiScreen was reading it.")
             before = saved[0] if saved else {code: base[code][0] for code in PICTURE}
             custom = {code: source[code][0] for code in PICTURE}
             display.save_profile(before, custom)

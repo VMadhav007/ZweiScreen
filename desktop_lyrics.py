@@ -1,4 +1,4 @@
-"""Normalize and cache LRCLIB timelines for the PhoneDeck music screen."""
+"""Normalize and cache LRCLIB timelines for the ZweiScreen music screen."""
 import hashlib
 import json
 import os
@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-USER_AGENT = "PhoneDeck/1.0 (https://github.com/VMadhav007/PhoneDeck)"
+USER_AGENT = "ZweiScreen/1.0 (https://github.com/VMadhav007/PhoneDeck)"
 MAX_RECORD = 512 * 1024
 MAX_CACHE_ENTRIES = 128
 MAX_LINES = 600
@@ -132,6 +132,46 @@ def cache_key(media):
     return hashlib.sha256(json.dumps(match, ensure_ascii=False).casefold().encode()).hexdigest()
 
 
+def recording_lines(record, duration):
+    lrc = record.get("syncedLyrics")
+    source = list(lyricsfile_rows(record.get("lyricsfile")))
+    if record.get("hasWordSync") is not False and any(row[3] for row in source):
+        lines = normalize(source, duration)
+        if lines:
+            return lines
+    return (normalize(lrc_rows(lrc), duration) if isinstance(lrc, str) else []) or normalize(source, duration)
+
+
+def search_recording(media, artists, duration):
+    title = media["title"].strip().casefold()
+    album = (media.get("album") or "").strip().casefold()
+    for artist in artists:
+        query = urlencode({"track_name": media["title"], "artist_name": artist})
+        request = Request("https://lrclib.net/api/search?" + query, headers={"User-Agent": USER_AGENT})
+        with urlopen(request, timeout=2) as response:
+            body = response.read(MAX_RECORD + 1)
+        records = json.loads(body) if len(body) <= MAX_RECORD else None
+        if not isinstance(records, list):
+            continue
+        candidates = []
+        for record in records:
+            if not isinstance(record, dict) or record.get("instrumental"):
+                continue
+            name, performer, seconds = (record.get(key) for key in ("trackName", "artistName", "duration"))
+            if (not isinstance(name, str) or name.strip().casefold() != title
+                    or not isinstance(performer, str) or performer.strip().casefold() != artist.strip().casefold()
+                    or type(seconds) not in (int, float)):
+                continue
+            difference = abs(seconds * 1000 - duration)
+            if difference <= 1000:
+                same_album = str(record.get("albumName") or "").strip().casefold() == album
+                candidates.append((not same_album, difference, record))
+        for _, _, record in sorted(candidates, key=lambda candidate: candidate[:2]):
+            if lines := recording_lines(record, duration):
+                return lines
+    return []
+
+
 class Lyrics:
     def __init__(self, directory=None):
         cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache")
@@ -153,13 +193,14 @@ class Lyrics:
         if not 1 <= seconds <= 3600:
             return {"status": "unavailable"}
         artists = media.get("artists") or [media["artist"]]
+        artist_names = tuple(dict.fromkeys((", ".join(artists), artists[0])))
         query = {"track_name": media["title"], "duration": seconds}
         if media.get("album"):
             query["album_name"] = media["album"]
         try:
             # MPRIS can list collaborators separately, while some releases are
             # indexed under the lead artist alone.
-            for artist in dict.fromkeys((", ".join(artists), artists[0])):
+            for artist in artist_names:
                 query["artist_name"] = artist
                 request = Request("https://lrclib.net/api/get?" + urlencode(query), headers={"User-Agent": USER_AGENT})
                 try:
@@ -171,7 +212,7 @@ class Lyrics:
                     if error.code != 404:
                         return {"status": "unavailable" if error.code == 400 else "offline"}
             else:
-                return {"status": "unavailable"}
+                body = b"{}"
             if len(body) > MAX_RECORD:
                 return {"status": "unavailable"}
             record = json.loads(body)
@@ -181,14 +222,12 @@ class Lyrics:
             return {"status": "offline"}
         if record.get("instrumental"):
             return {"status": "instrumental"}
-        lrc = record.get("syncedLyrics")
-        source = [] if record.get("hasWordSync") is False and lrc else list(lyricsfile_rows(record.get("lyricsfile")))
-        # Prefer word-synced Lyricsfile, then enhanced or regular LRC.
-        lines = normalize(source, duration) if any(row[3] for row in source) else []
-        if not lines and isinstance(lrc, str):
-            lines = normalize(lrc_rows(lrc), duration)
+        lines = recording_lines(record, duration)
         if not lines:
-            lines = normalize(source, duration)
+            try:
+                lines = search_recording(media, artist_names, duration)
+            except (OSError, ValueError):
+                return {"status": "offline"}
         if not lines:
             return {"status": "unavailable"}
         result = {"status": "ready", "lines": lines}

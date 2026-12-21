@@ -24,7 +24,7 @@ internal class VersePainter(private val res: Resources, private val mode: VerseM
         runCatching { Typeface.createFromAsset(res.assets, "newyork.otf") }.getOrElse { serif }
     }
     private val serif by lazy { res.getFont(R.font.gloock) }
-    private val italic by lazy { Typeface.create(Typeface.SERIF, Typeface.ITALIC) }
+    private val posterSecondary by lazy { res.getFont(R.font.barlow) }
     private val hegarty by lazy { res.getFont(R.font.bbhhegarty) }
     private val lights by lazy { VerseGlow() }
     private val nebula by lazy { BitmapFactory.decodeResource(res,R.drawable.nebula) }
@@ -367,7 +367,7 @@ internal class VersePainter(private val res: Resources, private val mode: VerseM
         tiles = words.subList(start,end).map {
             val small = n>2 && it.text.lowercase() in connectors
             val s = if (small) it.text.lowercase() else it.text.uppercase()
-            measure(s,if(small) italic else heavy)
+            measure(s,if(small) posterSecondary else heavy)
             val k = if(small) .5376f else 1.28f
             Tile(s,small,0f,0f,max(1,bounds.width())*k,max(1,bounds.height())*k)
         }
@@ -448,7 +448,7 @@ internal class VersePainter(private val res: Resources, private val mode: VerseM
                 val gap = (words.getOrNull(current+1)?.at ?: beat.lineEnd)-beat.at
                 val zoom = if (motion && start+j==current && gap>=180)
                     1+.045f*(1-(now-beat.at)/min(100f,gap/3f)).coerceIn(0f,1f).pow(2) else 1f
-                measure(tile.label,if(tile.small) italic else heavy)
+                measure(tile.label,if(tile.small) posterSecondary else heavy)
                 val factor = zoom*tile.width/max(1,bounds.width())
                 withSave {
                     translate(tile.x+tile.width/2,tile.y+tile.height/2)

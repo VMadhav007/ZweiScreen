@@ -52,6 +52,19 @@ private fun files(p: Map<String, String>, kind: String) =
 
 private fun artDir(ctx: android.content.Context) = File(ctx.filesDir, "art")
 
+internal fun validateArt(file: File, video: Boolean) {
+    if (video) {
+        MediaMetadataRetriever().use {
+            it.setDataSource(file.path)
+            require(it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes")
+        }
+    } else {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
+            decoder.setTargetSize(16, 16)
+        }.recycle()
+    }
+}
+
 private fun name(id: String) = id.substringAfter('_')
 
 private fun video(id: String) = id.startsWith("v")
@@ -120,23 +133,7 @@ fun Library(kind: String, close: () -> Unit) {
                                         resolver.openInputStream(uri)!!.use { input ->
                                             file.outputStream().use { input.copyTo(it) }
                                         }
-                                        if (video)
-                                            MediaMetadataRetriever().use {
-                                                it.setDataSource(file.path)
-                                                require(
-                                                    it.extractMetadata(
-                                                        MediaMetadataRetriever
-                                                            .METADATA_KEY_HAS_VIDEO
-                                                    ) == "yes"
-                                                )
-                                            }
-                                        else
-                                            ImageDecoder.decodeBitmap(
-                                                    ImageDecoder.createSource(file)
-                                                ) { decoder, _, _ ->
-                                                    decoder.setTargetSize(16, 16)
-                                                }
-                                                .recycle()
+                                        validateArt(file, video)
                                         file.name
                                     }
                                     .onFailure { dest?.delete() }
@@ -201,7 +198,7 @@ fun Library(kind: String, close: () -> Unit) {
             }
         }
         if (remove != "") {
-            Txt("Delete the PhoneDeck copy of " + name(remove) + "?", 14, C.danger, lines = 2)
+            Txt("Delete the ZweiScreen copy of " + name(remove) + "?", 14, C.danger, lines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Key("Delete") {
                     val id = remove
@@ -212,7 +209,9 @@ fun Library(kind: String, close: () -> Unit) {
                             if (id != selected) selected
                             else if (bg) "" else next.firstOrNull().orEmpty(),
                     )
-                    scope.launch(Dispatchers.IO) { File(artDir(ctx), id).delete() }
+                    val other = if (bg) "media" else "background"
+                    if (id !in files(p, other))
+                        scope.launch(Dispatchers.IO) { File(artDir(ctx), id).delete() }
                     remove = ""
                 }
                 Key("Cancel") { remove = "" }
@@ -393,7 +392,7 @@ fun Media(full: Boolean, expand: (Boolean) -> Unit) {
                 .background(Color.Black)
         ) {
             if (list.isNotEmpty())
-                key(list, sheet) {
+                key(list, sheet, p["mediaSelection"]) {
                     val count = list.size
                     val pager =
                         rememberPagerState(
