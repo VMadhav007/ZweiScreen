@@ -18,7 +18,17 @@ class LayoutTest {
         assertEquals("Time", pages.last().tiles.single().action)
     }
 
+    @Test fun dockKeepsOrderAndBlankSlots() {
+        val data = JSONObject("""{"version":1,"pages":[{"type":"Dock","name":"Apps",
+            "visible":true,"tiles":[],"dock":["Browser","","Play / Pause","Open Clock"]}]}""")
+        assertEquals(listOf("Browser", "", "Play / Pause", "Open Clock"), parseLayout(data).single().dock)
+        data.getJSONArray("pages").getJSONObject(0).remove("dock")
+        assertEquals(null, parseLayout(data).single().dock)
+    }
+
     @Test fun nativeShortcutsAndMonitorPresets() {
+        assertEquals(2, shortcutKind("Time"))
+        assertEquals(0, clockTab("Time"))
         assertEquals(listOf(1,2,3,4), listOf("Open Music","Open Clock","Open Media","Open Monitor").map(::shortcutKind))
         assertEquals(listOf(0,1,2,3), listOf("Open Clock","Stopwatch","Alarm","Pomodoro").map(::clockTab))
         assertEquals(-1, presetIndex("FPS1"))
@@ -29,9 +39,20 @@ class LayoutTest {
     }
 
     @Test fun albumSwipeDirectionsAndDeadZone() {
-        assertEquals("Next", musicSwipe(60f, 50f))
-        assertEquals("Previous", musicSwipe(-60f, 50f))
+        assertEquals("Next", musicSwipe(-60f, 50f))
+        assertEquals("Previous", musicSwipe(60f, 50f))
         assertEquals(null, musicSwipe(10f, 50f))
+    }
+
+    @Test fun kubeonTimeFormats() {
+        assertEquals("12:05", kubeonTime(0, 5, false))
+        assertEquals("00:05", kubeonTime(0, 5, true))
+        assertEquals("01:42", kubeonTime(13, 42, false))
+        assertEquals("13:42", kubeonTime(13, 42, true))
+    }
+
+    @Test fun colorOnlyKeepsPhoneClockSettings() {
+        assertEquals(mapOf("ink" to "#13abef"), clockPreferences(JSONObject("""{"color":"#13abef"}""")))
     }
 
     @Test fun clockAndCustomInk() {

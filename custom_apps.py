@@ -61,7 +61,7 @@ def update(data, builtins):
         if name not in saved:
             raise ValueError("Application no longer registered.")
         deck = deck_layout.read({**builtins, **saved})
-        if any(t["action"] == name for p in deck["pages"] for t in p["tiles"]):
+        if any(name in p.get("dock", []) or any(t["action"] == name for t in p["tiles"]) for p in deck["pages"]):
             raise ValueError("Remove this app’s tiles and save your layout first.")
         del saved[name]
     elif data.get("op") == "add":

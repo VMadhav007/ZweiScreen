@@ -53,10 +53,13 @@ import org.json.JSONObject
 val Context.store by preferencesDataStore("deck")
 
 internal fun clockPreferences(clock: JSONObject): Map<String, String> {
+    val color = clock.getString("color")
+    require(hexInk(color) != null)
+    if (clock.length() == 1) return mapOf("ink" to color)
     val face = faces.indexOf(clock.getString("face"))
     val brightness = clock.getInt("brightness")
-    require(face >= 0 && brightness in 25..100 && hexInk(clock.s("color")) != null)
-    return mapOf("face" to (face + 1).toString(), "ink" to clock.s("color"),
+    require(face >= 0 && brightness in 25..100)
+    return mapOf("face" to (face + 1).toString(), "ink" to color,
         "brightness" to (brightness / 100f).toString(),
         "seconds" to clock.getBoolean("seconds").toString(),
         "military" to clock.getBoolean("military").toString())
@@ -370,7 +373,7 @@ val Theme = compositionLocalOf { Dark }
 val C: Palette
     @Composable get() = Theme.current
 
-fun Modifier.frame(fill: Color, line: Color) = drawWithCache {
+fun Modifier.frame(fill: Color, line: Color, clipContent: Boolean = false) = drawWithCache {
     val a = 3.dp.toPx()
     val w = size.width
     val h = size.height
@@ -398,9 +401,12 @@ fun Modifier.frame(fill: Color, line: Color) = drawWithCache {
             lineTo(2 * a, a)
             close()
         }
-    onDrawBehind {
+    val stroke = Stroke(1.dp.toPx())
+    onDrawWithContent {
         drawPath(path, fill)
-        drawPath(path, line, style = Stroke(1.dp.toPx()))
+        if (clipContent) clipPath(path) { this@onDrawWithContent.drawContent() }
+        drawPath(path, line, style = stroke)
+        if (!clipContent) drawContent()
     }
 }
 

@@ -43,6 +43,13 @@
 <div id="widgets"><div id="categories"></div><div class="palette" id="choices"></div><small id="description"></small></div><div id="shortcutPanel" hidden><input id="filter" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts"><div id="customShortcuts" class="palette"></div><div id="shortcuts" class="palette"></div><small id="emptySearch" hidden>No matching shortcuts</small></div></div>
 </section>
 <aside class="properties">
+<section id="dockSettings" hidden>
+<div class="line"><h2>Dock button</h2><button id="dockReset" data-icon="reset" title="Restore automatic Dock" aria-label="Restore automatic Dock"></button></div>
+<label>Button action<select id="dockAction"></select></label>
+<label>Swap with position<select id="dockPosition"></select></label>
+<small id="dockHelp"></small>
+<div class="line dockTools"><button id="dockAdd" data-icon="plus">Add button</button><button id="dockClear">Clear</button></div>
+<hr></section>
 <div id="inspector" hidden><div class="line"><h2>Widget settings</h2><button id="deselect" data-icon="close" aria-label="Deselect widget"></button></div>
 <strong id="action"></strong>
 <label id="presetRow" hidden>Monitor preset<select id="preset"></select></label>

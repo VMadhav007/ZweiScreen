@@ -2,6 +2,9 @@ package deck
 
 import android.content.res.Resources
 import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Paint
 import android.graphics.Paint.Align.*
 import android.graphics.Typeface
@@ -9,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -17,6 +21,28 @@ import androidx.core.graphics.withSave
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.min
+
+// Fit the ink, excluding font bearings and line spacing, to the widget only.
+@Composable
+internal fun TimeWidgetDigits(time: String, color: Color) {
+    val resources = LocalContext.current.resources
+    val font = remember(resources) { resources.getFont(R.font.kubeon) }
+    androidx.compose.foundation.layout.Spacer(M.fillMaxSize().drawWithCache {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = font
+            textSize = 1000f
+            this.color = color.toArgb()
+        }
+        val digits = Path()
+        paint.getTextPath(time, 0, time.length, 0f, 0f, digits)
+        val bounds = RectF()
+        digits.computeBounds(bounds, true)
+        val transform = Matrix()
+        transform.setRectToRect(bounds, RectF(0f, 0f, size.width, size.height), Matrix.ScaleToFit.FILL)
+        digits.transform(transform)
+        onDrawBehind { drawContext.canvas.nativeCanvas.drawPath(digits, paint) }
+    })
+}
 
 // Artwork uses the view boxes and baseline coordinates of the React Native faces.
 @Composable

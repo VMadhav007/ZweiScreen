@@ -81,6 +81,16 @@ val inks =
         .map { Color(it or 0xff000000.toInt()) }
 val barlow = FontFamily(Font(R.font.barlow))
 
+@Composable
+internal fun clockColor(ink: Int, accent: Color): Color = when {
+    ink == 0 -> C.text
+    ink > 0 && ink != 13 && C == Light -> lerp(accent, C.text, .62f)
+    else -> accent
+}
+
+@Composable
+internal fun clockAlpha(brightness: Float) = if (C == Dark) brightness else .7f + .3f * brightness
+
 fun two(n: Int) = n.toString().padStart(2, '0')
 
 @Composable
@@ -88,7 +98,13 @@ fun FaceSettings() {
     val p = Pref.current
     val vm = VM.current
     val selected = if (hexInk(p["ink"]) != null) -1 else p["ink"]?.toIntOrNull() ?: 0
-    Txt("Clock color", 16, C.text, pixel)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Txt("Clock color", 16, C.text, pixel)
+        hexInk(p["ink"])?.let { color ->
+            Spacer(M.size(18.dp).background(color))
+            Txt(p["ink"].orEmpty().uppercase(), 13, C.text, mono)
+        }
+    }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -154,10 +170,7 @@ fun Faces(full: Boolean, exit: () -> Unit) {
     val ink = if (custom != null) -1 else p["ink"]?.toIntOrNull() ?: 0
     val brightness = p["brightness"]?.toFloatOrNull() ?: 1f
     val accent = custom ?: if (ink == 13) C.red else inks[ink]
-    val color =
-        if (custom != null) custom
-        else if (ink == 0) C.text
-        else if (C == Light && ink != 13) lerp(accent, C.text, .62f) else accent
+    val color = clockColor(ink, accent)
     val now by
         produceState(ZonedDateTime.now(), active, seconds, initial) {
             val interval =
@@ -191,7 +204,7 @@ fun Faces(full: Boolean, exit: () -> Unit) {
         val motion = active && pager.settledPage == i && !pager.isScrollInProgress && Motion.current
         BoxWithConstraints(
             M.fillMaxSize()
-                .alpha(if (C == Dark) brightness else .7f + .3f * brightness)
+                .alpha(clockAlpha(brightness))
                 .clickable(
                     enabled = full,
                     interactionSource = null,
@@ -210,7 +223,7 @@ fun Faces(full: Boolean, exit: () -> Unit) {
                     ClockArtwork(name, now, time, detail, color.takeIf { ink != 0 }, full)
                 }
                 "Analog", "Seconds Ring" -> Dial(now, time, period, accent, name == "Analog", seconds, motion, full)
-                "Kubeon" -> ClockArtwork(name, now, parts[0] + ":" + parts[1], "", color)
+                "Kubeon" -> ClockArtwork(name, now, kubeonTime(now.hour, now.minute, military), "", color)
                 "Flip" -> {
                     val h =
                         minOf(maxHeight - 42.dp, 240.dp,

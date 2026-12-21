@@ -77,9 +77,6 @@ class DeviceChecks : Instrumentation() {
             capture("lyrics")
             runOnMainSync { (screen as MainActivity).onBackPressedDispatcher.onBackPressed() }
             sleep(500)
-            swipe(720, 480, 720, 90)
-            capture("vinyl")
-            swipe(1030, 210, 1080, 375)
             tap(640, 645)
             capture("clock")
             repeat(faces.size - 1) {
@@ -133,7 +130,7 @@ class DeviceChecks : Instrumentation() {
                 CompositionLocalProvider(Active provides true) {
                     HorizontalPager(rememberPagerState(1) { 3 }) { page ->
                         if (page == 1) Box(M.fillMaxSize(), Alignment.Center) {
-                            Box(M.fillMaxSize(.6f)) {
+                            Box(M.fillMaxSize(.6f).frame(Ink.Black, C.line, clipContent = true)) {
                                 AlbumTile(data, Ink(0xffff6644), "", false, false) { received.add(it) }
                             }
                         }
@@ -148,7 +145,7 @@ class DeviceChecks : Instrumentation() {
         swipe(w/3, y, w*2/3, y)
         swipe(w*2/3, y, w/3, y)
         tap(w/2, y)
-        check(received.toList() == listOf("Next", "Previous", "Pause")) { received.toString() }
+        check(received.toList() == listOf("Previous", "Next", "Pause")) { received.toString() }
         report.putString("album", received.toString())
     }
 

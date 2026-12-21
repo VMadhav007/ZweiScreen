@@ -122,8 +122,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 .clock .time{font-size:15cqw;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.8cqw}
 .clock .date,.media span{color:#e2dafc;letter-spacing:.12cqw}
 .media svg{width:6cqw;height:6cqw}.media b,.song b{font-size:4cqw}
-.music{grid-template-columns:40% 60%}
-.record{width:28cqw;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#15151e 3%,#c1afff 3.2% 25%,transparent 25.3%),repeating-radial-gradient(circle,#181620 0 1%,#2d293a 1.3% 1.7%);box-shadow:0 10px 20px #0005}
+.music{grid-template-columns:100%;justify-items:center}
 .song{width:85%;display:grid;gap:2cqw}
 .song small{color:#ded1ff;font-size:1.5cqw;letter-spacing:.28cqw}
 .timeline{background:linear-gradient(to right,#c0afff var(--amount,42%),#ffffff35 0);height:.7cqw;border-radius:2cqw}
@@ -310,7 +309,11 @@ svg.pixelIcon{stroke:none;fill:currentColor;shape-rendering:crispEdges}
 #pick h3{font-size:13px;color:var(--soft);margin:18px 0 0}
 #manageMedia{border:1px solid var(--line);width:100%;margin:10px 0}
 
-.tile .mediaPreview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:black;pointer-events:none}
+#canvas .tile.timeTile{background:transparent;border-color:transparent;padding:0}
+#canvas .timeTile:is(:hover,.selected,.resizing){border-color:#fa6b50}
+#canvas .timeTile svg{display:block;width:100%;height:100%;flex:none;font:1000px Kubeon,monospace;text-rendering:geometricPrecision;fill:var(--ink);stroke:none}
+.tile.fitMedia .mediaPreview{object-fit:contain}
+.tile .mediaPreview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:black;pointer-events:none}
 .tile b.compactDate{font-size:1.95cqw}
 @font-face{font-family:Kubeon;src:url(/clock-kubeon.otf) format("opentype");font-display:swap}
 #clockSettings{grid-column:1/-1;min-width:0}
@@ -328,7 +331,15 @@ svg.pixelIcon{stroke:none;fill:currentColor;shape-rendering:crispEdges}
 .picker button,#phoneClock{padding:7px;color:var(--soft);border-color:var(--line)}
 .clock .faceArt{width:100%;height:100%;min-height:0;object-fit:contain}
 .native.clock{grid-template:minmax(0,1fr)/minmax(0,1fr);align-content:stretch}
-#canvas .albumTile{background:linear-gradient(0deg,#050303ed,transparent 75%),radial-gradient(circle at 62% 46%,#f28048 0 22%,transparent 23%),linear-gradient(140deg,#23445a,#33376b 57%,#895d7a);justify-content:flex-end;align-items:flex-start;padding:1cqw;gap:0}
-#canvas .albumTile b{position:absolute;top:.9cqw;right:.9cqw;background:var(--ink);width:3.2cqw;height:3.2cqw;border-radius:50%;display:grid;place-items:center}
-#canvas .albumTile b svg{width:1.6cqw;height:1.6cqw;color:#111}
-#canvas .albumTile .tileLabel{font-weight:600}
+#canvas .albumTile{background:radial-gradient(circle at 62% 46%,#f28048 0 22%,transparent 23%),linear-gradient(140deg,#23445a,#33376b 57%,#895d7a)}
+
+#canvas .dock .appKey{padding:0 .4cqw;cursor:grab;line-height:1.15}
+#canvas .dock .appKey:hover,#canvas .dock .appKey[aria-pressed=true]{border-color:#fa6b50}
+#canvas .dock .appKey[aria-pressed=true]{box-shadow:inset 0 0 0 1px #fa6b50}
+#canvas .dock .appKey.over{background:#42344c;border-color:white}
+#canvas .dock .appKey.empty{background:#0005;border:1px dashed #ffffff60;cursor:pointer}
+#dockSettings{min-width:0;grid-column:1/-1}
+#dockHelp{display:block;margin:12px 0;line-height:1.5}
+.dockTools button{padding:7px 9px;color:var(--soft);border-color:var(--line)}
+body.expanded #stage:has(.native.dock) #hint{display:flex}
+body.expanded #stage:has(.native.dock) #hint .editWidget{display:inline-flex}

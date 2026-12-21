@@ -51,6 +51,20 @@ class LayoutTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 layout.validate(data, {})
 
+    def test_custom_dock_only_accepts_known_actions(self):
+        data = example()
+        dock = data["pages"][1]
+        dock["dock"] = ["Browser", "", "Play / Pause", "Open Clock", "Browser"]
+        layout.validate(data, {"Browser": True})
+        for invalid in [[], [""], ["unknown"], [None], "Browser", ["Browser"]*257]:
+            dock["dock"] = invalid
+            with self.assertRaises(ValueError):
+                layout.validate(data, {"Browser": True})
+        del dock["dock"]
+        data["pages"][0]["dock"] = ["Browser"]
+        with self.assertRaises(ValueError):
+            layout.validate(data, {"Browser": True})
+
     def test_clock_and_hex_colors(self):
         data = example()
         item = data["pages"][0]["tiles"][0]
@@ -67,6 +81,14 @@ class LayoutTests(unittest.TestCase):
             item["color"] = color
             with self.assertRaises(ValueError):
                 layout.validate(data, {})
+
+    def test_color_only_clock(self):
+        data = example()
+        data["clock"] = {"color": "#5cd1a2"}
+        layout.validate(data, {})
+        for clock in [{}, {"color": "blue"}, {"face": "Flip", "color": "#123456"}]:
+            with self.assertRaises(ValueError):
+                layout.validate(dict(data, clock=clock), {})
 
     def test_editor_to_usb(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(layout, "FILE", Path(tmp)/"layout.json"):
@@ -90,6 +112,10 @@ class LayoutTests(unittest.TestCase):
                     self.assertEqual(call(editor, headers, data)[0], 200)
                     self.assertEqual(call(editor, headers, {})[0], 400)
                     self.assertEqual(call(bridge, headers)[0], 403)
+                    self.assertEqual(call(bridge, {"X-PhoneDeck":"app"}), (200, data))
+                    data["pages"][1]["dock"] = ["Open Clock", "", "Next"]
+                    data["clock"] = {"color": "#1ab4ef"}
+                    self.assertEqual(call(editor, headers, data)[0], 200)
                     self.assertEqual(call(bridge, {"X-PhoneDeck":"app"}), (200, data))
                 finally:
                     editor.shutdown()

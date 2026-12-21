@@ -90,7 +90,8 @@ class Editor(BaseHTTPRequestHandler):
                     return self.reply(200, custom_apps.installed())
                 added = custom_apps.read()
                 return self.reply(200, dict(layout=layout.read({**apps, **added}), defaults=layout.DEFAULT,
-                                            added=added,
+                                            added=added, clockColorOnly=True, dockActions=layout.DOCK_ACTIONS,
+                                            dockShortcuts=list(apps),
                                             faces=layout.FACES, widgets=layout.WIDGETS, groups=layout.GROUPS, shortcuts=[k for k,v in apps.items() if v or k in radio_settings]))
         except (ValueError, RecursionError) as error:
             self.reply(400, str(error))

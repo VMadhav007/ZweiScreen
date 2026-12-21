@@ -2,8 +2,8 @@
 
 Open [the editor](http://127.0.0.1:8766/) on your PC. It starts with the bridge. You can design layouts while the phone is disconnected.
 
-1. Drag page names to reorder them. Rename or hide built-in screens without changing their internal controls. Keep one to eight pages visible. The first visible page opens when a new layout loads.
-2. Select **New grid page** for a custom landscape page. Click or drag widgets and shortcuts onto the 6 × 3 grid. Drag any corner to grow or shrink a tile. It snaps to free cells and stops at other tiles. Select it to change its label, accent, width or height. Drag it or click an empty cell to move it. Preview numbers are examples.
+1. Drag page names to reorder them. Rename or hide built-in screens. Select Dock to customize its buttons. Keep one to eight pages visible. The first visible page opens when a new layout loads.
+2. Select **New grid page** for a custom landscape page. Click or drag widgets and shortcuts onto the 6 × 3 grid. Drag any corner to grow or shrink a tile. It snaps to free cells and stops at other tiles. Select it to change its label, accent, width or height. Drag it to move it. Click an empty cell to add another widget. Preview numbers are examples.
 3. Choose **Save layout**. Open the three-dot menu and tap **Refresh** over USB or Wi-Fi. Layouts are fetched only on request. The app stays in landscape. Turn the phone 180° to switch sides. Swipe from the edge to reveal Android controls temporarily. You can close the browser tab after saving. The phone caches the last layout. Desktop actions and live PC readings need the bridge.
 4. **Export** downloads the current draft as JSON. **Import** loads a validated draft. **Restore defaults** brings back the original six tabs. Save to apply either change. The PC stores the shared layout in `~/.zweiscreen/layout.json`. All phones using this bridge receive the same layout.
 
@@ -11,9 +11,15 @@ If **Refresh** asks for an update, install the latest APK and rerun the desktop 
 
 The editor listens only on PC loopback port 8766. Only the bridge port 8765 is forwarded over USB. Custom buttons use existing desktop shortcuts, including lock and display controls. Check imported labels and actions before saving.
 
+### Dock buttons
+
+Select **Dock** and click a button. Choose a **Button action** from desktop shortcuts, playback controls or ZweiScreen pages and tools. Drag one button onto another to swap them, or use **Swap with position** to reach a different row. The preview shows twelve positions at a time. Use **Next** and **Previous** to see more. On a keyboard, focus a button and use Shift with an arrow key to swap it with a neighbor.
+
+**Clear** leaves a gap. **Add button** selects a free position. Choose an action, save the layout and tap **Refresh** on the phone. The reset arrow beside **Dock button** returns to automatic ordering. These changes only affect the Dock page.
+
 ### Clock settings
 
-Select the built-in Clock page. Choose World map, Analog, Flip, Seconds Ring or Kubeon. Pick a color or type a six-digit hex value. Adjust brightness, 24-hour time and seconds where supported. The preview illustrates your choices. Choose **Use this preview** to apply the starting values unchanged.
+Select the built-in Clock page. Choose World map, Analog, Flip, Seconds Ring or Kubeon. Pick a color or type a six-digit hex value. The same picker appears when you select a Time widget. Changing only the color while using phone settings leaves the phone’s clock face, brightness and time format untouched. Adjust brightness, 24-hour time and seconds where supported. The preview illustrates your choices. Choose **Use this preview** to apply the starting values unchanged.
 
 Choose **Save layout**, then **⋯ → Refresh** on the phone. Each refresh reapplies your saved clock settings. To keep future changes on the phone, click the reset arrow beside **Clock settings**, save and refresh. This leaves the current phone settings in place.
 
@@ -21,16 +27,16 @@ Choose **Save layout**, then **⋯ → Refresh** on the phone. Each refresh reap
 
 Install the matching Android app and bridge. New tiles use the textured Dock theme. Select a tile and click the **Accent** color well or type a hex value such as #47cafe. The reset arrow restores Dock colors.
 
-- **Music** tiles show album art when the desktop player supplies it. Swipe right for the next track or left for the previous one. Tap **Now playing** to play or pause, or tap **Open Music** for the full player.
-- **Clock** offers live time and date plus shortcuts to the clock, stopwatch, alarm and Pomodoro.
-- **Media** displays the same library as the full page. Resize it to fit your layout. On the phone, swipe up or down inside the tile and tap to add, choose or delete files. The tile fits the full image and plays muted video. **Media library** opens the manager directly and **Open Media** takes you to the regular page. The PC preview can only show files staged on the PC.
+- **Music** tiles show album art when the desktop player supplies it. Tap either album tile to play or pause. Swipe left for the next track or right for the previous one. Press and hold **Open Music** for the full player.
+- **Time** fills the entire tile with Kubeon digits on a transparent background. Resize the tile to adjust the proportions. It uses the clock’s color, brightness and hour format. Tap the digits on the phone to open Clock settings. **Clock** offers live time and date plus shortcuts to the clock, stopwatch, alarm and Pomodoro.
+- **Media** displays the same library as the full page. Resize it to fit your layout. On the phone, swipe up or down inside the tile and tap to add, choose or delete files. A 2 × 3 tile shows the entire image. Other sizes crop the edges to fill the tile. Videos stay muted. **Media library** opens the manager directly and **Open Media** takes you to the regular page. The PC preview can only show files staged on the PC.
 - **Monitor** opens monitor controls or applies one of eight supported presets. Select a placed preset and use **Monitor preset** to change it. These buttons change your display immediately when tapped on the phone.
 
 ### Editor controls
 
 Use the sun or moon in the toolbar to change the editor theme. The browser remembers your choice independently of the phone. Built-in previews are illustrations, and widget readings are examples. The expand button enlarges the preview. Press Escape to leave it.
 
-Click an empty grid cell to choose a widget or drag one from the library. With a tile selected, use the arrow keys to move it, Delete to remove it and Escape to return to page settings. Use Ctrl+Z to undo, Ctrl+Shift+Z to redo and Ctrl+S to save. On a Mac use Command in place of Ctrl.
+Click any empty + cell to add a new widget, even while another widget is selected, or drag one from the library. With a tile selected, use the arrow keys to move it, Delete to remove it and Escape to return to page settings. Use Ctrl+Z to undo, Ctrl+Shift+Z to redo and Ctrl+S to save. On a Mac use Command in place of Ctrl.
 
 ### Send backgrounds and media from your PC
 
@@ -55,6 +61,6 @@ For a background already staged on the PC, the phone sends only its ID. Otherwis
 
 In the PC editor, choose **Desktop apps**. Search installed applications, select a result, adjust its shortcut name and click **Add shortcut**. You can also paste an absolute path to an executable, a Linux .desktop launcher or a Windows .lnk shortcut. Use the path alone, without quotes or arguments. Linux discovery uses python3-gi and desktop launchers use gio.
 
-The Dock picks up registered apps automatically. For a custom grid, drag the new shortcut from **Desktop shortcuts**, save the layout and tap **⋯ → Refresh** on the phone. To unregister an app, remove its tiles, save the layout and use **Remove** in **Desktop apps**. This leaves the installed application untouched.
+The automatic Dock picks up registered apps automatically. For a customized Dock, select the new app in Button action. For a custom grid, drag the new shortcut from **Desktop shortcuts**, save the layout and tap **⋯ → Refresh** on the phone. To unregister an app, remove its tiles, save the layout and use **Remove** in **Desktop apps**. This leaves the installed application untouched.
 
 App paths stay on the PC in `~/.zweiscreen/applications.json`. Exported layouts contain shortcut names only. Register the same names on another PC before importing the layout.

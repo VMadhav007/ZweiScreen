@@ -2,19 +2,23 @@ package deck
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import java.time.LocalDateTime
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
-data class DeckPage(val kind: Int, val name: String, val tiles: List<DeckTile>)
+data class DeckPage(val kind: Int, val name: String, val tiles: List<DeckTile>,
+                    val dock: List<String>? = null)
 data class DeckTile(val x: Int, val y: Int, val w: Int, val h: Int,
                     val action: String, val label: String, val color: String)
 
@@ -30,18 +34,25 @@ fun parseLayout(data: JSONObject): List<DeckPage> {
             tile
         }
         require(tiles.size <= 18)
-        DeckPage(kind, page.getString("name"), tiles)
+        val dock = page.optJSONArray("dock")?.let { slots ->
+            require(kind == 0 && slots.length() in 1..256)
+            List(slots.length()) { slots.getString(it) }
+        }
+        DeckPage(kind, page.getString("name"), tiles, dock)
     }.also { require(it.size in 1..8) }
 }
 
-private val transport = listOf("Previous", "Play / Pause", "Next")
-private val readOnly = listOf("Time", "Date", "CPU", "RAM", "Now playing")
+internal fun kubeonTime(hour: Int, minute: Int, military: Boolean) =
+    two(if (military) hour else (hour + 11) % 12 + 1) + ":" + two(minute)
+
+internal val transport = listOf("Previous", "Play / Pause", "Next")
+private val readOnly = listOf("Date", "CPU", "RAM")
 
 internal val clockActions = listOf("Open Clock", "Stopwatch", "Alarm", "Pomodoro")
 internal fun clockTab(action: String) = clockActions.indexOf(action).coerceAtLeast(0)
 internal fun shortcutKind(action: String) = when (action) {
     "Open Music" -> 1
-    in clockActions -> 2
+    "Time", in clockActions -> 2
     "Open Media" -> 3
     "Open Monitor" -> 4
     else -> -1
@@ -57,9 +68,9 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
     val media = feed("/media", 1500, tiles.any { it.action in transport || it.action == "Now playing" || it.action == "Open Music" }).data
     val monitor = feed("/monitor", 3500, !vm.busy && tiles.any { presetIndex(it.action) >= 0 })
     val active = Active.current
-    val now by produceState(LocalDateTime.now(), active, tiles) {
+    val now by produceState(ZonedDateTime.now(), active, tiles) {
         while (active && tiles.any { it.action == "Time" || it.action == "Date" }) {
-            value = LocalDateTime.now()
+            value = ZonedDateTime.now()
             delay((60L - value.second) * 1000 - value.nano / 1000000)
         }
     }
@@ -75,7 +86,6 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
             val action = tile.action
             val playing = media.s("status") == "Playing"
             val value = when (action) {
-                "Time" -> now.format(DateTimeFormatter.ofPattern("HH:mm"))
                 "Date" -> now.format(DateTimeFormatter.ofPattern(if (tile.w == 1) "d MMM" else "EEE d MMM"))
                 "CPU" -> if (metrics.isNull("cpu")) "—" else "${metrics.n("cpu").roundToInt()}%"
                 "RAM" -> if (metrics.n("memoryTotal") > 0)
@@ -120,9 +130,9 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
             }
             val bounds = M.offset(cellW * tile.x, cellH * tile.y)
                 .size(cellW * tile.w, cellH * tile.h).padding(4.dp)
-                .frame(Color.Black, C.line).clipToBounds()
+                .then(if (action == "Time") M.clipToBounds() else M.frame(Color.Black, C.line, clipContent = true))
             if (action == "Now playing" || action == "Open Music") {
-                Box(bounds.padding(2.dp)) {
+                Box(bounds) {
                     AlbumTile(media, ink, tile.label, action == "Open Music", vm.busy) { command ->
                         if (command == "Open Music") open(command)
                         else vm.send(bridge, "/media", listOf("action" to command,
@@ -130,7 +140,19 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
                     }
                 }
             } else if (action == "Media") {
-                Box(bounds.padding(2.dp)) { MediaTile { open("Media library") } }
+                Box(bounds) { MediaTile(fit = source.w == 2 && source.h == 3) { open("Media library") } }
+            } else if (action == "Time") {
+                val prefs = Pref.current
+                val custom = hexInk(prefs["ink"])
+                val index = if (custom != null) -1 else prefs["ink"]?.toIntOrNull() ?: 0
+                val accent = custom ?: if (index == 13) C.red else inks.getOrElse(index) { C.text }
+                val color = clockColor(index, accent)
+                val time = kubeonTime(now.hour, now.minute, prefs["military"] == "true")
+                Box(bounds.clickable(onClickLabel = "Open clock settings") { open("Time") }
+                    .alpha(clockAlpha(prefs["brightness"]?.toFloatOrNull() ?: 1f))
+                    .semantics { contentDescription = "Time $time" }) {
+                    TimeWidgetDigits(time, color)
+                }
             } else Box(
                 bounds.clickable(enabled = enabled && !vm.busy && action !in readOnly) {
                     when {

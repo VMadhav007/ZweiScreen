@@ -8,13 +8,15 @@ The signed release pairs over authorized USB. Unplug to use the same private Wi-
 
 ## Controls
 
+Tap the transparent Time widget to open Clock settings. The Clock page and Time widget share a color. Choose it on the phone or in the desktop editor, then save the web layout and tap Refresh on the phone for desktop changes.
+
 On a custom grid, swipe up or down inside a Media tile. Tap it to open the shared Media library. Videos play muted inside a tile. Use Open Media for fullscreen playback with audio. Clock tools and monitor presets can be placed separately in the [editor](../docs/editor.md).
 
 Swipe horizontally between screens. Drag the bottom dock down to hide it and swipe up from the lower edge or tap the grip to restore it. Use **…** for theme and wallpaper. Long-press supported Dock tiles for devices and settings. Some actions affect the PC immediately.
 
-On a custom grid, swipe right on album art for the next track and left for the previous one. Tap **Now playing** to play or pause. Tap **Open Music** for the player. [Customize the clock and tile colors in the editor](../docs/editor.md#clock-settings).
+Tap either album tile to play or pause. Swipe left for the next track or right for the previous one. Press and hold **Open Music** for the full player. [Customize the clock and tile colors in the editor](../docs/editor.md#clock-settings).
 
-Swipe vertically in Music for the vinyl turntable, turn the record to seek, and use Android Back to leave lyrics. Swipe vertically on the clock to change faces. Its toolbar selects time, stopwatch, alarm, Pomodoro, settings and fullscreen. In Media, import images or video using the folder. Swipe vertically to browse, expand to play and tap to exit. Media video includes audio. Wallpaper video is muted. Deleting a library item removes its private copy. Metrics has a right-hand rail for graphs, process groups and the touchpad. Tap with two fingers or in the bottom-right region for right click. Move two fingers to scroll.
+Drag the playback slider in Music to seek. Use Android Back to leave lyrics. Swipe vertically on the clock to change faces. Its toolbar selects time, stopwatch, alarm, Pomodoro, settings and fullscreen. In Media, import images or video using the folder. Swipe vertically to browse, expand to play and tap to exit. Media video includes audio. Wallpaper video is muted. Deleting a library item removes its private copy. Metrics has a right-hand rail for graphs, process groups and the touchpad. Tap with two fingers or in the bottom-right region for right click. Move two fingers to scroll.
 
 ### Clock faces
 

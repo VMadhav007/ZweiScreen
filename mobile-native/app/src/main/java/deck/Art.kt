@@ -222,7 +222,7 @@ fun Library(kind: String, close: () -> Unit) {
 }
 
 @Composable
-private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper: Boolean = false, fit: Boolean = false) {
+private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper: Boolean = false, fit: Boolean = false, muted: Boolean = false) {
     val ctx = LocalContext.current
     val file = remember(id) { File(artDir(ctx), id) }
     val movie = video(id)
@@ -278,9 +278,10 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
         val image = drawable
         if (image != null) {
             AndroidView(
-                { ImageView(it).apply { scaleType = if (fit) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP } },
+                { ImageView(it) },
                 M.fillMaxSize(),
             ) {
+                it.scaleType = if (fit) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
                 it.setImageDrawable(image)
             }
             DisposableEffect(image, play) {
@@ -292,7 +293,7 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
                 onDispose { animation?.stop() }
             }
         }
-        if (movie && play) key(id) { Video(file, wallpaper || fit, fit) }
+        if (movie && play) key(id, fit, muted) { Video(file, wallpaper || muted, fit) }
     }
 }
 
@@ -373,7 +374,7 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
 // Both screens read the same library and use one selection. Restoring an off-screen
 // pager must never overwrite a newer choice from another page or the library sheet.
 @Composable
-private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit: Boolean) {
+private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit: Boolean, muted: Boolean = false) {
     val vm = VM.current
     val current = Pref.current["media"]
     val active = Active.current && enabled
@@ -394,13 +395,13 @@ private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit:
         }
         VerticalPager(pager, M.fillMaxSize(), userScrollEnabled = active) { i ->
             Artwork(list[i % count], active && play && pager.settledPage == i &&
-                !pager.isScrollInProgress, fit = fit)
+                !pager.isScrollInProgress, fit = fit, muted = muted)
         }
     }
 }
 
 @Composable
-internal fun MediaTile(open: () -> Unit) {
+internal fun MediaTile(fit: Boolean, open: () -> Unit) {
     val list = files(Pref.current, "media")
     Box(M.fillMaxSize().clipToBounds().clickable(onClick = open)
         .semantics { contentDescription = "Media library" }, Alignment.Center) {
@@ -410,7 +411,7 @@ internal fun MediaTile(open: () -> Unit) {
                 Icon("folder", 25, Dark.red)
                 Txt("Add media", 13, Dark.text)
             }
-        } else MediaPager(list, enabled = true, play = true, fit = true)
+        } else MediaPager(list, enabled = true, play = true, fit = fit, muted = true)
     }
 }
 

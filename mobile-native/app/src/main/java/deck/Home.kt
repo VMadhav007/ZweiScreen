@@ -97,7 +97,8 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
             val index = kindAt(position)
             val expanded = full == index
             val on =
-                active && pager.settledPage == position && !pager.isScrollInProgress && sheet == ""
+                active && pager.settledPage == position && sheet == "" &&
+                    (index == 6 || !pager.isScrollInProgress)
             CompositionLocalProvider(Active provides on, PanelLoading provides loading) {
                 Box(
                     M.fillMaxSize()
@@ -123,24 +124,30 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                         },
                     Alignment.Center,
                 ) {
+                    fun open(action: String) {
+                        if (action == "Media library") sheet = "media"
+                        else {
+                            origin = position
+                            shortcut = action
+                            val target = pages.indexOfFirst { it.kind == shortcutKind(action) }
+                            destination = if (target < 0) position else target
+                            if (target >= 0) scope.launch { pager.scrollToPage(target) }
+                        }
+                    }
                     when (index) {
-                        0 -> Dock()
+                        0 -> Dock(page.dock, ::open)
                         1 -> Music(expanded, ::expand)
-                        2 -> Clock(expanded, visible, ::expand,
-                            if (position == destination) clockTab(shortcut) else 0)
+                        2 -> {
+                            val action = if (position == destination) shortcut else ""
+                            key(action) {
+                                Clock(expanded, visible, ::expand, clockTab(action),
+                                    openSettings = action == "Time")
+                            }
+                        }
                         3 -> Media(expanded, ::expand)
                         4 -> Monitor()
                         5 -> Metrics()
-                        else -> WidgetGrid(page.tiles) { action ->
-                            if (action == "Media library") sheet = "media"
-                            else {
-                                origin = position
-                                shortcut = action
-                                val target = pages.indexOfFirst { it.kind == shortcutKind(action) }
-                                destination = if (target < 0) position else target
-                                if (target >= 0) scope.launch { pager.scrollToPage(target) }
-                            }
-                        }
+                        else -> WidgetGrid(page.tiles, ::open)
                     }
                 }
             }

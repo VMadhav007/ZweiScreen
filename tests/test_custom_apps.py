@@ -32,6 +32,14 @@ class ApplicationTests(unittest.TestCase):
                 custom_apps.update({**self.add, **data}, {"Lock": True})
         self.assertEqual(custom_apps.read(), {})
 
+    def test_dock_reference_protects_registered_app(self):
+        custom_apps.update(self.add, {})
+        name = self.add["name"]
+        deck_layout.save(dict(version=1, pages=[dict(type="Dock", name="Dock",
+            visible=True, tiles=[], dock=[name])]), {name: True})
+        with self.assertRaises(ValueError):
+            custom_apps.update(dict(op="remove", name=name), {})
+
     def test_editor_registration_and_phone_launch(self):
         with ThreadingHTTPServer(("127.0.0.1", 0), Editor) as editor, ThreadingHTTPServer(("127.0.0.1", 0), Panel) as bridge:
             bridge.token = "test"

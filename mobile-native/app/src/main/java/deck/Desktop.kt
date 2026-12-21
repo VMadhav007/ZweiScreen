@@ -73,11 +73,14 @@ fun Texture(id: Int = R.drawable.dots, ink: Color = Dark.raised) {
 }
 
 @Composable
-fun Dock() {
+fun Dock(slots: List<String>?, open: (String) -> Unit) {
     val vm = VM.current
     val b = Link.current
     val reading = feed("/connection?radios=1", 2500)
-    val items = reading.data.rows("shortcuts")
+    val desktop = reading.data.rows("shortcuts").associateBy { it.s("label") }
+    val items = slots ?: desktop.keys.toList()
+    val media = feed("/media", 1500, items.any { it in transport }).data
+    val playing = media.s("status") == "Playing"
     var dialog by remember { mutableStateOf<JSONObject?>(null) }
     var pending by remember { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
@@ -102,7 +105,7 @@ fun Dock() {
                 Spacer(
                     M.size(7.dp)
                         .background(
-                            if (err) C.danger else if (items.isEmpty()) C.muted else C.green,
+                            if (err) C.danger else if (desktop.isEmpty()) C.muted else C.green,
                             CircleShape,
                         )
                 )
@@ -110,7 +113,7 @@ fun Dock() {
                     reading.error
                         .ifBlank {
                             vm.feedback.ifBlank {
-                                if (items.isEmpty()) "Connecting to desktop"
+                                if (desktop.isEmpty()) "Connecting to desktop"
                                 else if (reading.data.s("platform") == "win32") "Windows connected"
                                 else "Desktop connected"
                             }
@@ -127,15 +130,24 @@ fun Dock() {
                 flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Start),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(items.chunked(cols)) { row ->
+                itemsIndexed(items.chunked(cols)) { rowIndex, row ->
                     Row(M.height(h), Arrangement.spacedBy(8.dp)) {
-                        row.forEach { item ->
-                            val name = item.s("label")
+                        row.forEachIndexed { column, name ->
+                            if (name.isEmpty()) {
+                                Spacer(M.weight(1f))
+                                return@forEachIndexed
+                            }
+                            val item = desktop[name] ?: JSONObject()
                             val on = item.optBoolean("enabled")
-                            val available = item.optBoolean("available")
-                            val options =
-                                item.s("picker") != "" || item.optBoolean("settingsAvailable")
-                            val i = items.indexOf(item)
+                            val control = transport.indexOf(name)
+                            val native = shortcutKind(name) >= 0 || name == "Media library"
+                            val available = when {
+                                native -> true
+                                control >= 0 -> media.optBoolean(listOf("previous", "toggle", "next")[control])
+                                else -> item.optBoolean("available")
+                            }
+                            val options = item.s("picker") != "" || item.optBoolean("settingsAvailable")
+                            val i = rowIndex * cols + column
                             val ink =
                                 when (name) {
                                     "Spotify" -> Color(0xff1ed760)
@@ -167,8 +179,17 @@ fun Dock() {
                                                 })
                                             else null,
                                     ) {
-                                        if (name == "Lock") dialog = item
-                                        else if (available) launch(name)
+                                        when {
+                                            name == "Lock" -> dialog = item
+                                            native -> open(name)
+                                            control >= 0 && available -> {
+                                                val command = if (control != 1) name else if (playing) "Pause" else "Play"
+                                                pending = name
+                                                vm.send(b, "/media", listOf("action" to command,
+                                                    "player" to media.s("player"), "track" to media.s("track")))
+                                            }
+                                            available -> launch(name)
+                                        }
                                     },
                                 Alignment.Center,
                             ) {
@@ -178,7 +199,20 @@ fun Dock() {
                                     verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Icon(
-                                        shortcuts[name] ?: "grid",
+                                        when (name) {
+                                            "Previous" -> "skip-back"
+                                            "Next" -> "skip-forward"
+                                            "Play / Pause" -> if (playing) "pause" else "play"
+                                            "Open Music" -> "music"
+                                            "Open Clock" -> "clock"
+                                            "Stopwatch" -> "stopwatch"
+                                            "Alarm" -> "bell"
+                                            "Pomodoro" -> "hourglass"
+                                            "Open Media" -> "play"
+                                            "Media library" -> "folder"
+                                            "Open Monitor" -> "monitor"
+                                            else -> shortcuts[name] ?: "grid"
+                                        },
                                         (h.value - 36).toInt().coerceIn(14, 38),
                                         if (available || options) ink else Dark.edge,
                                     )

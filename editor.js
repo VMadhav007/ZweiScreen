@@ -87,10 +87,13 @@ async function request(data, validate = false, path = "/layout") {
   if (!response.ok) throw Error(result);
   return result;
 }
-function edit(change) {
+function recordEdit() {
   past.push(snapshot());
   if (past.length > 80) past.shift();
   future.length = 0;
+}
+function edit(change) {
+  recordEdit();
   change();
   render();
 }
@@ -259,16 +262,102 @@ function element(tag,cls,text) {
   if(text!==undefined) node.textContent=text;
   return node;
 }
+function dockDefaults() {
+  return [...Object.keys(config.added),...(config.dockShortcuts || config.shortcuts)];
+}
+function dockSlots() {
+  return page().dock || dockDefaults();
+}
+function dockSelect(position) {
+  selected=position;
+  render();
+  $("canvas").querySelector(".appKey[aria-pressed=true]")?.focus({preventScroll:true});
+}
+function editDock(position,change) {
+  const slots=dockSlots().slice();
+  while(slots.length<=position) slots.push("");
+  change(slots);
+  if(!slots.some(Boolean)) {
+    render();
+    return message("Keep at least one Dock button.",true);
+  }
+  edit(()=>{page().dock=slots;selected=position;});
+}
+function swapDock(from,to) {
+  if(from===to || to<0 || to>=256) return;
+  editDock(to,slots=>{
+    while(slots.length<=from) slots.push("");
+    [slots[from],slots[to]]=[slots[to],slots[from]];
+  });
+}
+function renderDock(scene) {
+  const slots=dockSlots();
+  const count=Math.min(256,Math.max(12,Math.ceil(slots.length/12)*12));
+  const pos=selected>=0 && selected<count ? selected : 0;
+  const start=Math.floor(pos/12)*12;
+  const end=Math.min(start+12,count);
+  for(let i=start;i<end;i++) {
+    const name=slots[i]||"";
+    const key=button(scene,"",()=>dockSelect(i));
+    key.className="appKey"+(name?"":" empty");
+    key.setAttribute("aria-label","Dock "+(i+1)+" · "+(name||"Empty"));
+    key.setAttribute("aria-pressed",String(i===pos));
+    key.style.setProperty("--ink",dockInk(name,i%4,Math.floor(i/4)));
+    if(name) {
+      key.append(dockIcon(name),element("span","",name));
+      draggable(key,{dock:i});
+    } else key.append(icon("plus"));
+    target(key,d=>"dock" in d,d=>swapDock(d.dock,i));
+    key.onkeydown=e=>{
+      const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[e.key];
+      if(!delta || i+delta<0 || i+delta>=count) return;
+      e.preventDefault();
+      if(e.shiftKey) swapDock(i,i+delta);
+      dockSelect(i+delta);
+    };
+  }
+  const action=$("dockAction"), position=$("dockPosition");
+  action.replaceChildren(new Option("Empty slot",""));
+  for(const [label,names] of [["Desktop shortcuts",dockDefaults()],["ZweiScreen",config.dockActions||[]]]) {
+    const group=document.createElement("optgroup");
+    group.label=label;
+    for(const name of names) group.append(new Option(name,name));
+    action.append(group);
+  }
+  action.value=slots[pos]||"";
+  action.onchange=()=>editDock(pos,list=>{list[pos]=action.value;});
+  position.replaceChildren();
+  for(let i=0;i<count;i++) position.add(new Option((i+1)+" · "+(slots[i]||"Empty"),i));
+  position.value=String(pos);
+  position.onchange=()=>swapDock(pos,+position.value);
+  $("dockClear").disabled=!slots[pos] || slots.filter(Boolean).length<=1;
+  $("dockClear").onclick=()=>editDock(pos,list=>{list[pos]="";});
+  $("dockReset").disabled=!page().dock;
+  $("dockReset").onclick=()=>edit(()=>{delete page().dock;selected=-1;});
+  $("dockAdd").disabled=slots.length>=256 && !slots.includes("");
+  $("dockAdd").onclick=()=>{
+    const i=slots.includes("")?slots.indexOf(""):slots.length;
+    if(i< count) dockSelect(i);
+    else editDock(i,()=>{});
+    $("dockAction").focus();
+  };
+  $("dockHelp").textContent="Button "+(pos+1)+" · "+(page().dock?"Custom order. Reset to use the automatic Dock.":"Automatic order. Select a button to change its action.");
+  $("previewNote").textContent="Buttons "+(start+1)+"–"+end+" of "+count;
+  const hint=$("hint");
+  if(count>12) button(hint,"Previous",()=>dockSelect(start-12)).disabled=start===0;
+  hint.append(element("span","","Drag to swap buttons or select one to change its action."));
+  if(count>12) button(hint,"Next",()=>dockSelect(end)).disabled=end>=count;
+  button(hint,"Edit button",()=>{
+    if(document.body.classList.contains("expanded")) $("expand").click();
+    $("dockSettings").scrollIntoView({block:"center"});
+    $("dockAction").focus({preventScroll:true});
+  }).className="editWidget";
+}
 function preview(p) {
   const scene=element("div","native "+p.type.toLowerCase());
   $("canvas").append(scene);
   if(p.type==="Dock") {
-    for(const [i,name] of [...Object.keys(config.added),...config.shortcuts].slice(0,12).entries()) {
-      const key=element("div","appKey");
-      key.style.setProperty("--ink",dockInk(name,i%4,Math.floor(i/4)));
-      key.append(dockIcon(name),element("span","",name));
-      scene.append(key);
-    }
+    renderDock(scene);
   } else if(p.type==="Clock") {
     const face=element("canvas","faceArt");
     face.id="facePreview";face.width=1320;face.height=600;
@@ -276,11 +365,11 @@ function preview(p) {
     scheduleClock();
     document.fonts.ready.then(()=>drawClock());
   } else if(p.type==="Music") {
-    const record=element("div","record"), song=element("div","song");
+    const song=element("div","song");
     const controls=element("div","playback");
     controls.append(icon("Previous"),icon("Play / Pause"),icon("Next"));
     song.append(element("small","","NOW PLAYING"),element("b","","Desktop audio"),element("div","timeline"),controls);
-    scene.append(record,song);
+    scene.append(song);
   } else if(p.type==="Media") {
     scene.append(icon("Media"),element("b","","Media library"),element("span","","Photos, GIFs and videos"));
   } else {
@@ -302,10 +391,10 @@ function chooseGroup(name) {
     draggable(b,{action});
   }
   $("description").textContent=({
-    Media:"Media fits your tile. Swipe up or down on the phone to browse, or tap to add and remove files.",
+    Media:"Media fills the tile. Use 2 × 3 to see the whole image. Swipe up or down on the phone to browse, or tap to add and remove files.",
     Monitor:"Choose a preset to apply it with one tap. You can change it in widget settings.",
-    Clock:"Add a live time or date, or jump straight to a clock tool.",
-    Music:"Swipe the cover right for next, left for previous. Tap Now playing to play or pause, or Open Music for the player.",
+    Clock:"Time uses Kubeon and your clock color. Add a date or jump straight to a clock tool.",
+    Music:"Tap the cover to play or pause. Swipe left for next, right for previous. Hold Open Music for the player.",
     Metrics:"Live readings appear when the phone is connected."
   })[name];
 }
@@ -340,6 +429,7 @@ function addHandle(button,t,i,corner) {
       button.classList.toggle("blocked",!valid);
       if(!valid) return;
       next=candidate;
+      if(t.action==="Media") button.classList.toggle("fitMedia",w===2 && h===3);
       button.style.gridArea=[y+1,x+1,y+h+1,x+w+1].join("/");
       $("previewNote").textContent=w+" × "+h+" cells";
     };
@@ -404,7 +494,7 @@ document.addEventListener("keydown",e=>{
   }
 });
 const clockDefault = {face:"World map",color:"#ffc35a",brightness:100,military:false,seconds:true};
-const clockConfig = () => deck.clock || clockDefault;
+const clockConfig = () => ({...clockDefault,...deck.clock});
 const tileInk = t => t.color==="Dock" ? dockInk(t.action,t.x,t.y) : (colors[t.color] || t.color);
 let world, clockTimer;
 function drawClock(settings=clockConfig()) {
@@ -489,9 +579,12 @@ function clockPanel() {
   for(const key of ["military","seconds"]) $(key).checked=c[key];
   $("seconds").disabled=c.face==="Kubeon";
   $("military").disabled=c.face==="Analog";
-  $("usePreview").hidden=!!deck.clock;
+  $("usePreview").hidden=!!deck.clock?.face;
   $("phoneClock").disabled=!deck.clock;
-  $("clockSource").textContent=deck.clock?"Save and refresh to apply. Reset to leave future changes to the phone.":"Using phone settings. Change a control to apply this preview.";
+  $("clockSource").textContent=deck.clock?.face
+    ? "Save and refresh to apply these settings to Clock and the Time widget."
+    : deck.clock ? "Only the color will sync. Other settings stay on the phone."
+    : "Using phone settings. The preview shows example values.";
 }
 $("usePreview").onclick=()=>applyClock({});
 $("phoneClock").onclick=()=>edit(()=>{delete deck.clock;});
@@ -500,6 +593,7 @@ for(const name of ["military","seconds"]) $(name).onchange=e=>applyClock({[name]
 $("brightness").oninput=e=>{
   $("percent").textContent=e.target.value+"%";
   drawClock({...clockConfig(),brightness:+e.target.value});
+  document.querySelectorAll("#canvas .timeTile svg").forEach(svg=>svg.style.opacity=e.target.value/100);
 };
 $("brightness").onchange=e=>applyClock({brightness:+e.target.value});
 function picker(id,hexId,previewColor,commit) {
@@ -514,15 +608,80 @@ function picker(id,hexId,previewColor,commit) {
     commit(value.toLowerCase());
   };
 }
-picker("clockColor","clockHex",color=>drawClock({...clockConfig(),color}),color=>applyClock({color}));
+// Keep the clock timer and every Time tile on the same color while the native
+// picker is open. One continuous drag should create just one undo entry.
+let editingClockColor=false;
+function setClockColor(value) {
+  const color=value.toLowerCase();
+  if(deck.clock?.color===color) return;
+  if(!editingClockColor) recordEdit();
+  editingClockColor=true;
+  deck.clock={...(config.clockColorOnly ? deck.clock : clockConfig()),color};
+  drawClock();
+  document.querySelectorAll("#canvas .timeTile").forEach(b=>b.style.setProperty("--ink",color));
+  $("undo").disabled=false;
+  $("redo").disabled=true;
+  updateStatus();
+}
+$("clockColor").oninput=e=>{
+  $("clockHex").value=e.target.value;
+  setClockColor(e.target.value);
+};
+$("clockColor").onchange=e=>{
+  setClockColor(e.target.value);
+  editingClockColor=false;
+  clockPanel();
+};
+function clockHexValue() {
+  const raw=$("clockHex").value.trim().replace(/^#/,"");
+  return /^[0-9a-f]{6}$/i.test(raw) ? "#"+raw.toLowerCase() : null;
+}
+$("clockHex").oninput=()=>{
+  const value=clockHexValue();
+  if(value) {
+    $("clockColor").value=value;
+    setClockColor(value);
+  }
+};
+$("clockHex").onchange=()=>{
+  const value=clockHexValue();
+  if(value) setClockColor(value);
+  else message("Enter six hex digits, for example #FA6B50.",true);
+  editingClockColor=false;
+  clockPanel();
+};
+$("clockHex").onkeydown=e=>{if(e.key==="Enter") e.target.blur();};
 picker("color","colorHex",color=>document.querySelector(".tile.selected")?.style.setProperty("--ink",color),
   color=>edit(()=>{tile().color=color;}));
 $("autoColor").onclick=()=>edit(()=>{tile().color="Dock";});
+const timeMeasure=document.createElement("canvas").getContext("2d");
+function drawTimeTiles() {
+  const now=new Date(), h=now.getHours();
+  const digits=n=>String(n).padStart(2,"0");
+  const time=digits(clockConfig().military?h:h%12||12)+":"+digits(now.getMinutes());
+  // SVG text bounds include line spacing. Measure the actual ink at the same
+  // baseline and use it as the viewBox, so resizing never adds letterboxing.
+  timeMeasure.font="1000px Kubeon, monospace";
+  timeMeasure.textRendering="geometricPrecision";
+  const m=timeMeasure.measureText(time);
+  const box=[-m.actualBoundingBoxLeft,-m.actualBoundingBoxAscent,
+    m.actualBoundingBoxLeft+m.actualBoundingBoxRight,
+    m.actualBoundingBoxAscent+m.actualBoundingBoxDescent];
+  for(const face of document.querySelectorAll("#canvas .timeTile svg")) {
+    face.querySelector("text").textContent=time;
+    face.setAttribute("viewBox",box.join(" "));
+  }
+}
 function scheduleClock() {
   clearInterval(clockTimer);
-  if(!document.hidden && $("facePreview")) {
+  if(document.hidden) return;
+  if($("facePreview")) {
     drawClock();
     clockTimer=setInterval(()=>drawClock(),clockConfig().seconds && clockConfig().face!=="Kubeon"?1000:60000);
+  } else if(document.querySelector("#canvas .timeTile")) {
+    drawTimeTiles();
+    document.fonts.load("1000px Kubeon","0123456789:").then(drawTimeTiles,()=>{});
+    clockTimer=setTimeout(scheduleClock,60000-Date.now()%60000);
   }
 }
 document.addEventListener("visibilitychange",scheduleClock);
@@ -537,14 +696,16 @@ function toast(text,error=false) {
 
 function render() {
   clearInterval(clockTimer);
-  $("clockSettings").hidden=page().type!=="Clock";
-  if(page().type==="Clock") clockPanel();
+  editingClockColor=false;
+  $("clockSettings").hidden=page().type!=="Clock" && tile()?.action!=="Time";
+  if(!$("clockSettings").hidden) clockPanel();
   const p = page(), grid = p.type === "Grid";
 
   $("count").textContent=deck.pages.filter(p=>p.visible).length+" / 8";
   $("position").textContent=(index+1)+" of "+deck.pages.length;
   $("mode").replaceChildren(icon("phone"),document.createTextNode("Landscape"));
-  $("badge").textContent=grid?"6 × 3 grid":"Built-in";
+  $("dockSettings").hidden=p.type!=="Dock";
+  $("badge").textContent=grid?"6 × 3 grid":p.type==="Dock"?"4 columns":"Built-in";
   $("previewNote").textContent=grid?p.tiles.reduce((n,t)=>n+t.w*t.h,0)+" / 18 cells used":"Illustrative preview";
   $("stage").classList.toggle("gridStage",grid);
   $("undo").disabled = !past.length;
@@ -587,8 +748,10 @@ function render() {
   $("hint").replaceChildren(icon("info"));
   if (!grid) {
     preview(p);
-    $("hint").append(element("span","",p.type==="Clock"?"Preview only. Save your settings, then tap Refresh on the phone.":"Built-in pages have fixed controls."));
-    button($("hint"),"Create a custom grid",addGrid);
+    if(p.type!=="Dock") {
+      $("hint").append(element("span","",p.type==="Clock"?"Preview only. Save your settings, then tap Refresh on the phone.":"Built-in pages have fixed controls."));
+      button($("hint"),"Create a custom grid",addGrid);
+    }
   } else {
     $("hint").append(element("span","",tile()?"Drag a corner to resize. Move with arrow keys or drag the tile.":"Click a widget below or drag it onto the grid."));
     for (let j=0;j<18;j++) {
@@ -596,25 +759,21 @@ function render() {
       const x = j%6, y = Math.floor(j/6);
       cell.className = "cell";
       cell.style.gridArea = (y+1)+" / "+(x+1);
-      cell.setAttribute("aria-label",(tile()?"Move here":"Add widget")+" · Column "+(x+1)+", row "+(y+1));
-      cell.tabIndex=tile()?0:-1;
+      cell.setAttribute("aria-label","Add widget · Column "+(x+1)+", row "+(y+1));
       cell.onclick = () => {
-        if(tile()) place({tile:selected},x,y);
-        else {
-          const pick=$("pick");
-          pick.replaceChildren();
-          const top=element("div","line");
-          top.append(element("h2","","Add widget"));
-          button(top,"Close",()=>pick.close());
-          pick.append(top);
-          for (const [name,actions] of Object.entries({...config.groups,"Desktop shortcuts":[...Object.keys(config.added),...config.shortcuts]})) {
-            pick.append(element("h3","",name));
-            const group=element("div","palette");
-            for(const action of actions) button(group,titleOf(action),()=>{pick.close();place({action},x,y);}).prepend(icon(action));
-            pick.append(group);
-          }
-          pick.showModal();
+        const pick=$("pick");
+        pick.replaceChildren();
+        const top=element("div","line");
+        top.append(element("h2","","Add widget"));
+        button(top,"Close",()=>pick.close());
+        pick.append(top);
+        for (const [name,actions] of Object.entries({...config.groups,"Desktop shortcuts":[...Object.keys(config.added),...config.shortcuts]})) {
+          pick.append(element("h3","",name));
+          const group=element("div","palette");
+          for(const action of actions) button(group,titleOf(action),()=>{pick.close();place({action},x,y);}).prepend(icon(action));
+          pick.append(group);
         }
+        pick.showModal();
       };
       target(cell,d => !("page" in d),d => place(d,x,y));
       canvas.append(cell);
@@ -639,11 +798,27 @@ function render() {
       b.prepend(val);
       if(["Open Music","Now playing"].includes(t.action)) {
         b.classList.add("albumTile");
-        val.replaceChildren(dockIcon("Play / Pause"));
-        b.title="Swipe right for next track, left for previous.";
-        b.querySelector(".tileLabel").textContent=t.label || (t.action==="Now playing"?"Now playing":"Music");
+        val.remove();
+        b.querySelector(".tileLabel").remove();
+        b.title="Tap to play or pause. Swipe left for next, right for previous." +
+          (t.action==="Open Music" ? " Hold to open the player." : "");
+      }
+      if(t.action==="Time") {
+        const clock=clockConfig();
+        b.querySelector(".tileLabel").remove();
+        val.replaceChildren();
+        const face=document.createElementNS("http://www.w3.org/2000/svg","svg");
+        face.setAttribute("preserveAspectRatio","none");
+        const text=document.createElementNS(face.namespaceURI,"text");
+        face.append(text);
+        face.style.opacity=clock.brightness/100;
+        b.style.setProperty("--ink",clock.color);
+        b.classList.add("timeTile");
+        b.title="Tap on the phone to open clock settings.";
+        val.replaceWith(face);
       }
       if(t.action==="Media") {
+        b.classList.toggle("fitMedia",t.w===2 && t.h===3);
         b.classList.add("mediaTile");
         b.title="Swipe on your phone to browse. Tap to manage files.";
         previewMedia(b);
@@ -651,6 +826,7 @@ function render() {
       draggable(b,{tile:i});
       for(const corner of ["nw","ne","sw","se"]) addHandle(b,t,i,corner);
     });
+    scheduleClock();
     if (tile()) {
       $("presetRow").hidden = !tile().action.startsWith("Monitor: ");
       $("preset").value = tile().action;
@@ -663,11 +839,14 @@ function render() {
       }).className="editWidget";
       $("color").value=$("colorHex").value=tileInk(tile());
       $("autoColor").disabled=tile().color==="Dock";
-      $("tileColorRow").hidden=tile().action==="Media";
+      $("tileColorRow").hidden=["Media","Time"].includes(tile().action);
       $("label").placeholder = tile().action;
       for (const key of ["w","h","label"]) $(key).value = tile()[key];
     }
   }
+  updateStatus();
+}
+function updateStatus() {
   $("status").className=dirty()?"pending":"";
   $("status").textContent=dirty()?"Unsaved changes":"Saved on PC";
 }
@@ -800,7 +979,7 @@ function renderApps() {
     label.title = target;
     row.append(label);
     button(row,"Remove",async () => {
-      if (deck.pages.some(p => p.tiles.some(t => t.action === name)))
+      if (deck.pages.some(p => p.dock?.includes(name) || p.tiles.some(t => t.action === name)))
         return appStatus("Remove this app’s tiles and save your layout first.",true);
       try {
         config.added = await request({op:"remove",name},false,"/applications");
@@ -837,7 +1016,7 @@ $("appForm").onsubmit = async e => {
     render();
     $("filter").value=""; filterShortcuts(); libraryTab(true);
     $("applications").close();
-    message(name+" added to the Dock and Desktop shortcuts. "+(dirty() ? "You still have unsaved layout changes." : ""));
+    message(name+" added to Desktop shortcuts and available in Dock actions. "+(dirty() ? "You still have unsaved layout changes." : ""));
   } catch(error) { appStatus(error.message,true); }
   finally { $("register").disabled = false; }
 };
