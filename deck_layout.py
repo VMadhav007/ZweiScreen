@@ -3,7 +3,33 @@ import json
 import os
 import re
 import tempfile
+import threading
+import secrets
+import time
 from pathlib import Path
+
+layout_lock = threading.Lock()
+_refresh = threading.Condition()
+_request_id = ""
+_expires = 0.0
+
+
+def request_refresh():
+    global _request_id, _expires
+    with _refresh:
+        _request_id = secrets.token_hex(12)
+        _expires = time.monotonic() + 60
+        _refresh.notify_all()
+        return _request_id
+
+
+def wait_refresh(previous):
+    with _refresh:
+        def pending():
+            return _request_id != previous and time.monotonic() < _expires
+        return _request_id if _refresh.wait_for(pending, timeout=15) else ""
+
+
 
 FILE = Path.home() / ".zweiscreen" / "layout.json"
 NATIVE = ["Dock", "Music", "Clock", "Media", "Monitor", "Metrics"]
@@ -31,7 +57,23 @@ def require(condition):
 
 
 def validate(data, shortcuts):
-    require(type(data) is dict and set(data) in ({"version", "pages"}, {"version", "pages", "clock"}) and type(data["version"]) is int and data["version"] == 1)
+    require(type(data) is dict and set(data) - {"wallpaperBrightness", "mediaCrops"} in ({"version", "pages"}, {"version", "pages", "clock"}) and type(data["version"]) is int and data["version"] == 1)
+    if "mediaCrops" in data:
+        crops = data["mediaCrops"]
+        require(type(crops) is dict)
+        for key, crop in crops.items():
+            require(type(key) is str and re.fullmatch("[0-9a-f]{64}", key))
+            require(type(crop) is dict and type(crop.get("revision")) is str and
+                    re.fullmatch("[0-9a-f]{32}", crop["revision"]))
+            if crop.get("reset") is True:
+                require(set(crop) == {"revision", "reset"})
+            else:
+                require(set(crop) == {"x", "y", "zoom", "revision"})
+                require(all(type(crop[k]) in (int, float) and 0 <= crop[k] <= 1 for k in ("x", "y")))
+                require(type(crop["zoom"]) in (int, float) and 1 <= crop["zoom"] <= 5)
+    if "wallpaperBrightness" in data:
+        value = data["wallpaperBrightness"]
+        require(type(value) is int and 0 <= value <= 100)
     if "clock" in data:
         clock = data["clock"]
         require(type(clock) is dict and set(clock) in (
@@ -57,24 +99,28 @@ def validate(data, shortcuts):
         require(set(page) == fields)
         kind, name, tiles = page["type"], page["name"], page["tiles"]
         require(type(name) is str and name.strip() and name.isprintable() and len(name) <= 12)
-        require(type(page["visible"]) is bool and type(tiles) is list and len(tiles) <= 18)
+        require(type(page["visible"]) is bool and type(tiles) is list and len(tiles) <= 32)
         visible += page["visible"]
         if kind != "Grid":
             require(kind in NATIVE and kind not in native and not tiles)
             native.add(kind)
-        occupied = set()
+        occupied = []
         for tile in tiles:
-            require(type(tile) is dict and set(tile) == {"x", "y", "w", "h", "action", "label", "color"})
-            require(tile["action"] in WIDGETS + list(shortcuts))
+            require(type(tile) is dict and set(tile) - {"rotation"} == {"x", "y", "w", "h", "action", "label", "color"})
+            rotation = tile.get("rotation", 0)
+            require(type(rotation) is int and rotation in (0, 90, 180, 270))
+            require(tile["action"] in [""] + WIDGETS + list(shortcuts))
             require(type(tile["label"]) is str and tile["label"].isprintable() and len(tile["label"]) <= 24)
             require(type(tile["color"]) is str and (RGB.fullmatch(tile["color"]) or
                     tile["color"] in ["Dock", "Mint", "Blue", "Coral", "Gold"]))
-            require(all(type(tile[k]) is int for k in "xywh"))
-            x, y, w, h = (tile[k] for k in "xywh")
-            require(0 <= x < x+w <= 6 and 0 <= y < y+h <= 3)
-            cells = {(i, j) for i in range(x, x+w) for j in range(y, y+h)}
-            require(not occupied.intersection(cells))
-            occupied.update(cells)
+            # Compare rectangles in hundredths of a cell so shared edges are exact.
+            require(all(type(tile[k]) in (int, float) and 0 <= tile[k] <= 8
+                        and round(tile[k], 2) == tile[k] for k in "xywh"))
+            x, y, w, h = (round(tile[k] * 100) for k in "xywh")
+            require(w >= 50 and h >= 50 and x+w <= 800 and y+h <= 400)
+            require(all(x+w <= left or y+h <= top or x >= right or y >= bottom
+                        for left, top, right, bottom in occupied))
+            occupied.append((x, y, x+w, y+h))
     if not 1 <= visible <= 8:
         raise ValueError("Show between 1 and 8 pages in the phone navigation.")
     return data

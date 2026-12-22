@@ -42,7 +42,9 @@ The last command installs and starts a systemd user service. Run it as your regu
 
 Both installers start the bridge **and the [page editor](http://127.0.0.1:8766/)** at sign-in. Keep both devices on the same trusted Wi-Fi network. USB takes priority and closes the wireless listener. No IP address or wireless debugging setup is needed.
 
-Open the editor **on the PC**, choose **Save layout**, then tap **⋯ → Refresh** on your phone over USB or Wi-Fi. The editor stays local to your PC.
+Open ZweiScreen on your phone over USB or paired Wi-Fi. Click **Refresh phone** in the PC editor to save changes and apply the layout and media. The request stays available for one minute. **Save layout** saves only on the PC. Older phone versions can still use **⋯ → Refresh**. The editor stays local to your PC.
+
+Click an empty grid cell to add a widget or desktop shortcut. Drag or resize a widget to snap to grid lines and other widget edges. Hold a photo, GIF or video on the phone’s Media page or widget to frame it. Drag, pinch to zoom and save. In the PC editor, hold a media widget or choose **Adjust crop**, then **Apply crop** and **Refresh phone**. Crops apply per file and leave the original unchanged. **Wallpaper brightness** adjusts the background for all pages independently of the clock.
 
 - **Updating?** Install the new APK, extract the bridge into the same folder and rerun the installer. Reconnect USB once. Close any old manually launched bridge or editor first.
 - **No connection?** Check that `adb devices` shows one authorized phone. For Wi-Fi, avoid guest networks and allow TCP and UDP port 8767 only on your private network. [Connection help](docs/guide.md#connection-help)

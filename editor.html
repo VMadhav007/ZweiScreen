@@ -11,6 +11,7 @@
 <button id="redo" data-icon="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"></button>
 <i class="divider"></i>
 <button id="theme" aria-label="Switch theme"></button>
+<button id="refreshPhone" data-icon="refresh" title="Save changes and refresh layout and media on your phone">Refresh phone</button>
 <button id="save" data-icon="save" class="primary">Save layout</button>
 </div>
 </header>
@@ -22,6 +23,11 @@
 <div class="tools">
 <h2>Library</h2>
 <button aria-label="Background and media" title="Background and media" id="openArt" data-icon="Media">Background &amp; media</button>
+<button id="wallToggle" aria-expanded="false" aria-controls="wallControls" data-icon="sliders">Wallpaper brightness</button>
+<div id="wallControls" hidden>
+<label for="wallLevel" class="line">Brightness <output id="wallPercent"></output></label>
+<input type="range" min="0" max="100" id="wallLevel">
+</div>
 <button aria-label="Desktop apps" title="Desktop apps" id="manageApps" data-icon="apps">Desktop apps</button>
 </div>
 <div class="files">
@@ -31,16 +37,13 @@
 </aside>
 <section id="workspace">
 <div id="stage">
-<div class="stageHead"><h1 id="title"></h1><span id="badge"></span><div class="fill"></div><button id="expand" data-icon="expand" title="Expand preview" aria-label="Expand preview"></button></div>
+<div class="stageHead"><h1 id="title"></h1><span id="badge"></span><div class="fill"></div><button id="addFrame" data-icon="plus" hidden>Placeholder</button><button id="toggleDock" hidden>Hide dock</button><button id="expand" data-icon="expand" title="Expand preview" aria-label="Expand preview"></button></div>
 <div id="phoneArea">
 <div id="device"><div id="wall"></div><div id="canvas"></div><div id="nav"></div></div>
 <div class="under"><span id="mode" data-icon="phone"></span><small id="wallSource"></small><div class="fill"></div><small id="previewNote"></small></div>
 </div>
 <div id="hint"></div>
 </div>
-<div id="library">
-<div class="line"><div class="tabs"><button id="widgetTab" aria-pressed="true">Widgets</button><button id="shortcutTab" aria-pressed="false">Desktop shortcuts</button></div><button id="addApp" data-icon="plus" hidden>Add app</button></div>
-<div id="widgets"><div id="categories"></div><div class="palette" id="choices"></div><small id="description"></small></div><div id="shortcutPanel" hidden><input id="filter" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts"><div id="customShortcuts" class="palette"></div><div id="shortcuts" class="palette"></div><small id="emptySearch" hidden>No matching shortcuts</small></div></div>
 </section>
 <aside class="properties">
 <section id="dockSettings" hidden>
@@ -51,14 +54,23 @@
 <div class="line dockTools"><button id="dockAdd" data-icon="plus">Add button</button><button id="dockClear">Clear</button></div>
 <hr></section>
 <div id="inspector" hidden><div class="line"><h2>Widget settings</h2><button id="deselect" data-icon="close" aria-label="Deselect widget"></button></div>
-<strong id="action"></strong>
+<strong id="action"></strong><button id="fillFrame" class="primary" hidden>Choose widget</button>
 <label id="presetRow" hidden>Monitor preset<select id="preset"></select></label>
+<button id="adjustCrop" hidden>Adjust crop</button>
 <button id="manageMedia" hidden data-icon="Media">Manage media</button>
 <label>Widget label<input id="label" maxlength="24"></label>
-<div class="line"><label>Width<select id="w"></select></label><label>Height<select id="h"></select></label></div>
+<div class="geometry">
+<label>Left<input id="x" type="number" step="0.01" min="0" max="7.5"></label>
+<label>Top<input id="y" type="number" step="0.01" min="0" max="3.5"></label>
+<label>Width<input id="w" type="number" step="0.01" min="0.5" max="8"></label>
+<label>Height<input id="h" type="number" step="0.01" min="0.5" max="4"></label>
+</div>
+<div class="rotationRow"><label id="rotationLabel">Rotate content</label>
+<div id="rotation" role="group" aria-labelledby="rotationLabel"></div></div>
 <div id="tileColorRow">
 <label for="color">Accent color</label>
 <div class="picker"><input type="color" id="color"><input id="colorHex" aria-label="Accent hex" maxlength="7" spellcheck="false"><button id="autoColor" title="Use Dock colors" aria-label="Use Dock colors" data-icon="reset"></button></div>
+<div id="tileSwatches" class="swatches" role="group" aria-label="Widget colors"></div>
 </div>
 <button id="deleteTile" data-icon="trash" class="danger">Remove widget</button><hr></div>
 <section id="clockSettings" hidden>
@@ -66,6 +78,7 @@
 <label>Clock face<select id="clockFace"></select></label>
 <label for="clockColor">Clock color</label>
 <div class="picker"><input type="color" id="clockColor"><input id="clockHex" aria-label="Clock hex" maxlength="7" spellcheck="false"></div>
+<div id="clockSwatches" class="swatches" role="group" aria-label="Clock colors"></div>
 <label for="brightness" class="line">Brightness <output id="percent"></output></label>
 <input type="range" id="brightness" min="25" max="100">
 <label class="switch">24-hour time<input type="checkbox" id="military"></label>
@@ -79,15 +92,22 @@
 <div class="line"><strong>Page order</strong><small id="position"></small></div>
 <div class="line order"><button id="up" data-icon="up">Up</button><button id="down" data-icon="down">Down</button></div>
 <div id="gridActions"><button id="duplicate" data-icon="copy">Duplicate page</button><button id="remove" data-icon="trash" class="danger">Delete page</button></div>
-<div class="sync"><strong data-icon="refresh">Sync to phone</strong><p>Save your layout, then tap <b>⋯ → Refresh</b> in ZweiScreen over USB or Wi-Fi.</p></div>
 <button id="reset" data-icon="reset">Restore defaults</button>
 </aside>
 </main>
 <div id="notice" role="alert" hidden></div>
+<dialog id="cropDialog" aria-labelledby="cropTitle">
+<div class="line"><h2 id="cropTitle">Adjust media crop</h2><button id="cropCancel">Cancel</button></div>
+<p>Drag to position the media. This crop follows the file across widgets and the Media page.</p>
+<div id="cropFrame"></div>
+<label for="cropZoom" class="line">Zoom <output id="cropAmount"></output></label>
+<input type="range" id="cropZoom" min="1" max="5" step=".01">
+<div class="line"><button id="cropReset">Reset</button><button class="primary" id="cropApply">Apply crop</button></div>
+</dialog>
 <dialog id="pick" aria-label="Add widget"></dialog>
 <dialog id="artDialog" aria-labelledby="artTitle">
 <div class="line"><h2 id="artTitle">Background &amp; media</h2><button id="closeArt" aria-label="Close media" data-icon="close"></button></div>
-<p>Choose files for ZweiScreen on your phone. Changes save separately from the layout. Tap <strong>⋯ → Refresh</strong> on your phone to apply them over USB or Wi-Fi.</p>
+<p>Choose files for ZweiScreen on your phone. Changes save separately from the layout. Click <strong>Refresh phone</strong> in the editor to apply them over USB or Wi-Fi.</p>
 <fieldset id="artControls">
 <div class="artUpload">
 <label>Send to<select id="artKind"><option value="background">Background library</option><option value="media">Media library</option><option value="both">Both libraries</option></select></label>

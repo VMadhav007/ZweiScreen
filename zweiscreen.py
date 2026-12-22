@@ -112,6 +112,9 @@ class Panel(BaseHTTPRequestHandler):
         if self.path.startswith("/art/"):
             import pc_art
             return pc_art.serve(self, self.path[5:])
+        if self.path.startswith("/refresh?since="):
+            previous = self.path.partition("=")[2]
+            return self.respond(200, {"id": deck_layout.wait_refresh(previous)})
         if self.path == "/layout":
             try:
                 data = deck_layout.read(shortcuts_for_pc())
@@ -180,7 +183,7 @@ class Panel(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_client():
             return self.respond(403, {"error": "ZweiScreen authentication required."})
-        if self.path not in ("/wallpaper", "/launch", "/media", "/monitor", "/mouse", "/processes/end", "/devices"):
+        if self.path not in ("/clock-color", "/wallpaper", "/launch", "/media", "/monitor", "/mouse", "/processes/end", "/devices"):
             return self.respond(404, {"error": "Unknown endpoint."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -191,6 +194,21 @@ class Panel(BaseHTTPRequestHandler):
             return self.respond(400, {"error": "Invalid form."})
         if fields.get("token") != [self.server.token]:
             return self.respond(403, {"error": "The desktop bridge restarted. Try again."})
+        if self.path == "/clock-color":
+            import wallpaper_sync
+            try:
+                [color] = fields.get("color", [])
+                if not deck_layout.RGB.fullmatch(color):
+                    raise ValueError
+                with deck_layout.layout_lock:
+                    choices = shortcuts_for_pc()
+                    data = dict(deck_layout.read(choices))
+                    data["clock"] = {**data.get("clock", {}), "color": color.lower()}
+                    deck_layout.save(data, choices)
+                wallpaper_sync.notify_editor()
+                return self.respond(200, {})
+            except (ValueError, OSError):
+                return self.respond(400, {"error": "Cannot save clock color."})
         if self.path == "/wallpaper":
             import wallpaper_sync
             try:

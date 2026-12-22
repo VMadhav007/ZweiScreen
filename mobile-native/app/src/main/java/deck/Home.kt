@@ -30,16 +30,37 @@ import androidx.compose.ui.unit.*
 import kotlin.math.*
 import kotlinx.coroutines.*
 
+private val dockTravel = 60.dp
+
+internal fun gridScale(height: Float, reserved: Float) =
+    if (height > 0f) (1f - reserved / height).coerceIn(0f, 1f) else 1f
+
 val nativePages = listOf("Dock", "Music", "Clock", "Media", "Monitor", "Metrics")
 val icons = listOf("grid", "music", "clock", "play", "monitor", "activity")
 
 @Composable
 fun Home(active: Boolean) {
     val vm = VM.current
+    val bridge = Link.current
+    LaunchedEffect(active, bridge) {
+        if (active) vm.watchRefresh(bridge)
+    }
     val saved = Pref.current["deckLayout"]
     val layout = remember(saved) { saved?.let { runCatching { parseLayout(org.json.JSONObject(it)) }.getOrNull() } }
     val pages = layout ?: nativePages.mapIndexed { i, name -> DeckPage(i, name, emptyList()) }
-    key(pages) { DeckPager(active, pages) }
+    key(pages) {
+        val editor = remember { mutableStateOf<CropRequest?>(null) }
+        val crop = editor.value
+        CompositionLocalProvider(LocalCropEditor provides editor) {
+            Box(M.fillMaxSize()) {
+                // Preserve the current page and dock position without exposing controls behind the crop.
+                Box(if (crop == null) M else M.clearAndSetSemantics {}.drawWithContent {}) {
+                    DeckPager(active && crop == null, pages)
+                }
+                if (crop != null) CropEditor(crop) { editor.value = null }
+            }
+        }
+    }
 }
 
 @Composable
@@ -103,7 +124,8 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 Box(
                     M.fillMaxSize()
                         .then(
-                            if (index == 3 || full == 1) M
+                            if (index == 6) M.windowInsetsPadding(WindowInsets.displayCutout)
+                            else if (index == 3 || full == 1) M
                             else
                                 M.windowInsetsPadding(
                                     safeSides
@@ -111,10 +133,18 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                         )
                         .graphicsLayer {
                             val t = progress.value
-                            translationY = -14.dp.toPx() * t
-                            scaleX =
-                                1 - t * (if (index == 1 || index == 2 || index == 3) .06f else .02f)
-                            scaleY = 1 - t * .06f
+                            if (index == 6) {
+                                // Keep the full grid measured once, centered above the moving dock.
+                                val reserved = dockTravel.toPx() * t
+                                val scale = gridScale(size.height, reserved)
+                                scaleX = scale
+                                scaleY = scale
+                                translationY = -reserved / 2f
+                            } else {
+                                translationY = -14.dp.toPx() * t
+                                scaleX = 1 - t * (if (index in 1..3) .06f else .02f)
+                                scaleY = 1 - t * .06f
+                            }
                             if (motion)
                                 alpha =
                                     1 -
@@ -187,7 +217,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 .padding(8.dp)
                 .widthIn(max = 528.dp)
                 .fillMaxWidth()
-                .graphicsLayer { translationY = (1 - progress.value) * 60.dp.toPx() }
+                .graphicsLayer { translationY = (1 - progress.value) * dockTravel.toPx() }
                 .then(if (visible) swipe else M)
                 .frame(C.panel, C.edge)
                 .padding(3.dp)

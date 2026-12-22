@@ -51,6 +51,7 @@ class Bridge(port: Int = 8765) {
     suspend fun get(path: String, fields: List<Pair<String, String>>? = null): JSONObject =
         execute(request(path, fields),
             when {
+                    path.startsWith("/refresh?") -> 22000L
                     path.startsWith("/media/events") -> 18000L
                     path == "/mouse" -> 3500L
                     fields != null && path in listOf("/monitor", "/devices") -> 50000L

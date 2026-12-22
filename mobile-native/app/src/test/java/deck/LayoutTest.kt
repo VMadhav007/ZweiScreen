@@ -67,6 +67,38 @@ class LayoutTest {
         assertEquals(null, hexInk("Mint"))
     }
 
+    @Test fun gridScalesUniformlyAboveDock() {
+        for (travel in listOf(0f, 30f, 60f, 90f, 120f)) {
+            val scale = gridScale(720f, travel)
+            val center = 360f - travel / 2
+            assertEquals(0f, center - 360f * scale, .001f)
+            assertEquals(720f - travel, center + 360f * scale, .001f)
+        }
+        assertEquals(1f, gridScale(720f, 0f), .001f)
+        assertEquals(5f / 6f, gridScale(720f, 120f), .001f)
+    }
+
+    @Test fun freePlacementKeepsFractionsAndSkipsEmptyFrames() {
+        val data = JSONObject(layout)
+        val tiles = data.getJSONArray("pages").getJSONObject(2).getJSONArray("tiles")
+        val tile = tiles.getJSONObject(0).put("x", 6.25).put("y", 1.9).put("w", 1.75).put("h", 2.1)
+        tiles.put(JSONObject(tile.toString()).put("x", 0).put("action", ""))
+        val saved = parseLayout(data).last().tiles.single()
+        assertEquals(6.25f, saved.x, .001f)
+        assertEquals(2.1f, saved.h, .001f)
+        tile.put("x", 6.26)
+        assertEquals(true, runCatching { parseLayout(data) }.isFailure)
+    }
+
+    @Test fun rotatedEdgeTile() {
+        val data = JSONObject(layout)
+        val tile = data.getJSONArray("pages").getJSONObject(2).getJSONArray("tiles").getJSONObject(0)
+        tile.put("x", 6).put("y", 2).put("rotation", 270)
+        assertEquals(270, parseLayout(data).last().tiles.single().rotation)
+        tile.put("rotation", 45)
+        assertEquals(true, runCatching { parseLayout(data) }.isFailure)
+    }
+
     @Test(expected = IllegalArgumentException::class)
-    fun rejectOverflow() { parseLayout(JSONObject(layout.replace("\"x\":4", "\"x\":5"))) }
+    fun rejectOverflow() { parseLayout(JSONObject(layout.replace("\"x\":4", "\"x\":7"))) }
 }

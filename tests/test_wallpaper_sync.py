@@ -9,6 +9,7 @@ from threading import Thread
 from unittest.mock import patch
 from urllib.parse import urlencode
 
+import deck_layout
 import editor
 import pc_art
 import wallpaper_sync as sync
@@ -20,6 +21,7 @@ class WallpaperEvents(unittest.TestCase):
         stack = ExitStack()
         self.addCleanup(stack.close)
         root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        stack.enter_context(patch.object(deck_layout, "FILE", root / "layout.json"))
         stack.enter_context(patch.object(sync, "STATE", root / "state.json"))
         stack.enter_context(patch.object(pc_art, "ROOT", root))
         def start(handler):
@@ -44,6 +46,17 @@ class WallpaperEvents(unittest.TestCase):
             return data if response.getheader("Content-Type").startswith("image/") else json.loads(data)
         finally:
             c.close()
+
+    def test_phone_clock_color(self):
+        data = dict(deck_layout.DEFAULT, clock=dict(color="#ffaabb", face="Flip",
+                    brightness=70, seconds=False, military=True))
+        deck_layout.save(data, {})
+        self.call("/clock-color", dict(token="bad", color="#ffffff"), code=403)
+        self.call("/clock-color", dict(token="test", color="#abc"), code=400)
+        self.assertEqual(deck_layout.read({}), data)
+        self.call("/clock-color", dict(token="test", color="#AABBCC"))
+        data["clock"]["color"] = "#aabbcc"
+        self.assertEqual(deck_layout.read({}), data)
 
     def test_change_notifications_and_reuse(self):
         c = HTTPConnection(*self.web.server_address, timeout=4)

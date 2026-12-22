@@ -124,26 +124,167 @@ function target(node, accepts, drop) {
   node.ondrop = e => {
     e.preventDefault();
     node.classList.remove("over");
-    if (drag && accepts(drag)) drop(drag);
+    if (drag && accepts(drag)) drop(drag,e);
     drag = null;
   };
 }
-function fits(t, ignore = -1) {
-  return t.x >= 0 && t.y >= 0 && t.x+t.w <= 6 && t.y+t.h <= 3 &&
-    page().tiles.every((o,i) => i === ignore || t.x+t.w <= o.x || t.y+t.h <= o.y ||
-      o.x+o.w <= t.x || o.y+o.h <= t.y);
+const COLS=8, ROWS=4, CELLS=COLS*ROWS, MIN_SIZE=.5;
+const roundCell=n=>Math.round(n*100)/100;
+const clamp=(n,min,max)=>roundCell(Math.min(max,Math.max(min,n)));
+const separated=(a,b)=>roundCell(a.x+a.w)<=b.x || roundCell(a.y+a.h)<=b.y ||
+  roundCell(b.x+b.w)<=a.x || roundCell(b.y+b.h)<=a.y;
+function fits(t,ignore=-1) {
+  const tiles=page().tiles;
+  return (ignore>=0 || tiles.length<CELLS) && t.x>=0 && t.y>=0 &&
+    t.w>=MIN_SIZE && t.h>=MIN_SIZE && roundCell(t.x+t.w)<=COLS && roundCell(t.y+t.h)<=ROWS &&
+    tiles.every((o,i)=>i===ignore || separated(t,o));
 }
-function place(data, x, y) {
-  const i = data.tile ?? -1;
-  const t = i >= 0 ? {...page().tiles[i]} :
-    {action:data.action, label:"", w:1,h:1,color:"Dock"};
-  const spots = Array.from({length:18},(_,j) => ({x:j%6,y:Math.floor(j/6)}));
-  const pos = x === undefined ? spots.find(p => fits({...t,...p},i)) : {x,y};
-  if (!pos || !fits({...t,...pos},i)) return message("That widget needs more free space.",true);
-  edit(() => {
-    selected = i < 0 ? page().tiles.length : i;
-    page().tiles[selected] = {...t,...pos};
-  });
+const blank=(x,y)=>({x,y,w:1,h:1,action:"",label:"",color:"Dock"});
+function freeSpot(t,near={x:0,y:0}) {
+  // Include existing edges so fractional gaps remain usable.
+  const xs=[0,COLS-t.w,clamp(near.x,0,COLS-t.w)];
+  const ys=[0,ROWS-t.h,clamp(near.y,0,ROWS-t.h)];
+  for(const o of page().tiles) {
+    xs.push(roundCell(o.x+o.w),roundCell(o.x-t.w));
+    ys.push(roundCell(o.y+o.h),roundCell(o.y-t.h));
+  }
+  let best,score=Infinity;
+  for(const y of ys) for(const x of xs) {
+    const d=near.auto ? y*COLS+x : (x-near.x)**2+(y-near.y)**2;
+    if(d<score && fits({...t,x,y})) { best={x,y};score=d; }
+  }
+  return best;
+}
+function place(data,x,y) {
+  const i=data.tile ?? (x===undefined && tile()?.action==="" ? selected : -1);
+  const t=i>=0 ? {...page().tiles[i]} : blank(0,0);
+  if("action" in data) t.action=data.action;
+  const pos=i>=0 ? {x:x??t.x,y:y??t.y} :
+    freeSpot(t,x===undefined?{auto:true}:{x,y});
+  if(!pos || !fits({...t,...pos},i)) return message("No room here. Resize a widget or move it into a free area.",true);
+  edit(()=>{selected=i<0?page().tiles.length:i;page().tiles[selected]={...t,...pos};});
+}
+function positionBox(node,t) {
+  Object.assign(node.style,{left:"calc("+100*t.x/COLS+"% + .26cqw)",top:"calc("+100*t.y/ROWS+"% + .26cqw)",
+    width:"calc("+100*t.w/COLS+"% - .52cqw)",height:"calc("+100*t.h/ROWS+"% - .52cqw)"});
+}
+function geometryFields(t) {
+  for(const k of ["x","y","w","h"]) $(k).value=t[k];
+}
+function chooseWidget(frame,i=-1) {
+  const pick=$("pick");
+  pick.replaceChildren();
+  const top=element("div","line");
+  top.append(element("h2","",i<0?"Add widget":"Fill placeholder"));
+  button(top,"Close",()=>pick.close());
+  pick.append(top);
+  function assign(action) {
+    pick.close();
+    if(i>=0) place({tile:i,action});
+    else place({action},frame.x,frame.y);
+  }
+  if(i<0) button(pick,"Empty placeholder",()=>assign("")).prepend(icon("plus"));
+  for(const [name,actions] of Object.entries({...config.groups,"Desktop shortcuts":[...Object.keys(config.added),...config.shortcuts]})) {
+    pick.append(element("h3","",name));
+    const group=element("div","palette");
+    for(const action of actions) button(group,titleOf(action),()=>assign(action)).prepend(icon(action));
+    pick.append(group);
+  }
+  pick.showModal();
+}
+function enableGeometry(node,t,i) {
+  for(const side of ["n","s","e","w","nw","ne","sw","se"]) {
+    const handle=element("span","resize "+side);
+    handle.dataset.side=side;
+    handle.title="Drag to resize";
+    node.append(handle);
+  }
+  node.onpointerdown=e=>{
+    if(!e.isPrimary || e.button!==0) return;
+    const side=e.target.dataset.side||"";
+    const rect=$("canvas").getBoundingClientRect();
+    let next=t, moved=false;
+    const hold=t.action==="Media" && !side ? setTimeout(()=>{
+      if(!node.isConnected) return;
+      finish(false);
+      node.releasePointerCapture(e.pointerId);
+      openCrop(node);
+    },500) : null;
+    node.setPointerCapture(e.pointerId);
+    node.onpointermove=event=>{
+      if(event.pointerId!==e.pointerId) return;
+      const dx=event.clientX-e.clientX,dy=event.clientY-e.clientY;
+      if(!moved && Math.hypot(dx,dy)<3) return;
+      clearTimeout(hold);
+      moved=true;
+      node.classList.add("resizing");
+      const sx=dx*COLS/rect.width,sy=dy*ROWS/rect.height;
+      const c={...t};
+      if(!side) {
+        c.x=clamp(t.x+sx,0,COLS-t.w);
+        c.y=clamp(t.y+sy,0,ROWS-t.h);
+      }
+      if(side.includes("w")) { c.x=clamp(t.x+sx,0,t.x+t.w-MIN_SIZE);c.w=roundCell(t.x+t.w-c.x); }
+      if(side.includes("n")) { c.y=clamp(t.y+sy,0,t.y+t.h-MIN_SIZE);c.h=roundCell(t.y+t.h-c.y); }
+      if(side.includes("e")) c.w=clamp(t.w+sx,MIN_SIZE,COLS-t.x);
+      if(side.includes("s")) c.h=clamp(t.h+sy,MIN_SIZE,ROWS-t.y);
+      // Measure the capture zone on screen, including the dock's preview scale.
+      const edges=[];
+      const guides=$("canvas").style;
+      guides.removeProperty("--snap-x");
+      guides.removeProperty("--snap-y");
+      function snap(axis,size,limit,pixels,low,high) {
+        if(side && !side.includes(low) && !side.includes(high)) return;
+        const start=c[axis], end=roundCell(start+c[size]);
+        const lines=Array.from({length:limit+1},(_,j)=>j);
+        page().tiles.forEach((o,j)=>{
+          if(j!==i) lines.push(o[axis],roundCell(o[axis]+o[size]));
+        });
+        const options=[];
+        for(const line of lines) {
+          for(const fromStart of [true,false]) {
+            if(side && !side.includes(fromStart?low:high)) continue;
+            const delta=roundCell(line-(fromStart?start:end));
+            if(Math.abs(delta)>Math.min(.2,12*limit/pixels)) continue;
+            const candidate={...c};
+            if(!side) candidate[axis]=roundCell(start+delta);
+            else if(fromStart) { candidate[axis]=line; candidate[size]=roundCell(end-line); }
+            else candidate[size]=roundCell(line-start);
+            if(fits(candidate,i)) options.push({candidate,line,distance:Math.abs(delta)});
+          }
+        }
+        const best=options.sort((a,b)=>a.distance-b.distance)[0];
+        if(best) {
+          Object.assign(c,best.candidate);
+          guides.setProperty("--snap-"+axis,100*best.line/limit+"%");
+          edges.push((axis==="x"?"Column ":"Row ")+best.line);
+        }
+      }
+      snap("x","w",COLS,rect.width,"w","e");
+      snap("y","h",ROWS,rect.height,"n","s");
+      node.classList.toggle("snapped",edges.length>0);
+      const valid=fits(c,i);
+      node.classList.toggle("blocked",!valid);
+      if(!valid) { $("previewNote").textContent="Space occupied";return; }
+      next=c;
+      positionBox(node,c);
+      if(i===selected && i>=0) geometryFields(c);
+      if(c.action==="Media") node.classList.toggle("fitMedia",c.w===2 && c.h===3);
+      $("previewNote").textContent=(edges.length ? edges.join(" + ")+" · " : "")+"X "+c.x+"   Y "+c.y+"   ·   "+c.w+" × "+c.h;
+    };
+    function finish(commit) {
+      clearTimeout(hold);
+      $("canvas").style.removeProperty("--snap-x");
+      $("canvas").style.removeProperty("--snap-y");
+      node.onpointermove=node.onpointerup=node.onpointercancel=node.onlostpointercapture=null;
+      if(!moved || !node.isConnected) return;
+      if(commit && next!==t && ["x","y","w","h"].some(k=>next[k]!==t[k])) {
+        edit(()=>{selected=i<0?page().tiles.length:i;page().tiles[selected]=next;});
+      } else render();
+    }
+    node.onpointerup=()=>finish(true);
+    node.onpointercancel=node.onlostpointercapture=()=>finish(false);
+  };
 }
 function move(from,to) {
   if (to < 0 || to >= deck.pages.length || from === to) return;
@@ -253,7 +394,7 @@ function dockIcon(action) {
 function dockInk(action, x, y) {
   if(action==="Spotify") return "#1ed760";
   if(action==="Crunchyroll") return "#ff782b";
-  return (x+y)%2 ? "#a4a4a0" : "#fa6b50";
+  return (Math.floor(x)+Math.floor(y))%2 ? "#a4a4a0" : "#fa6b50";
 }
 const titleOf = action => action.replace(/^Monitor: /,"");
 function element(tag,cls,text) {
@@ -401,87 +542,9 @@ function preview(p,dockScroll) {
     }
   }
 }
-function chooseGroup(name) {
-  for(const b of $("categories").children) b.setAttribute("aria-pressed",String(b.textContent===name));
-  $("choices").replaceChildren();
-  for(const action of config.groups[name]) {
-    const b=button($("choices"),titleOf(action),()=>place({action}));
-    b.prepend(dockIcon(action==="Now playing"?"Open Music":action));
-    draggable(b,{action});
-  }
-  $("description").textContent=({
-    Media:"Media fills the tile. Use 2 × 3 to see the whole image. Swipe up or down on the phone to browse, or tap to add and remove files.",
-    Monitor:"Choose a preset to apply it with one tap. You can change it in widget settings.",
-    Clock:"Time uses Kubeon and your clock color. Add a date or jump straight to a clock tool.",
-    Music:"Tap the cover to play or pause. Swipe left for next, right for previous. Hold Open Music for the player.",
-    Metrics:"Live readings appear when the phone is connected."
-  })[name];
-}
 $("preset").onchange=e=>edit(()=>{ tile().action=e.target.value; });
 $("manageMedia").onclick=()=>{ $("artKind").value="media"; $("openArt").click(); };
 
-function addHandle(button,t,i,corner) {
-  const grip=element("span","resize "+corner);
-  grip.title="Drag to resize";
-  button.append(grip);
-  grip.onpointerdown=e=>{
-    if(e.button!==0 || !e.isPrimary) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const canvas=$("canvas"), style=getComputedStyle(canvas);
-    const dx=(canvas.clientWidth+parseFloat(style.columnGap))/6;
-    const dy=(canvas.clientHeight+parseFloat(style.rowGap))/3;
-    const west=corner.endsWith("w"), north=corner.startsWith("n");
-    const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
-    let next=t;
-    button.draggable=false;
-    button.classList.add("resizing");
-    grip.setPointerCapture(e.pointerId);
-    grip.onpointermove=event=>{
-      const sx=Math.round((event.clientX-e.clientX)/dx), sy=Math.round((event.clientY-e.clientY)/dy);
-      const x=west?clamp(t.x+sx,0,t.x+t.w-1):t.x;
-      const y=north?clamp(t.y+sy,0,t.y+t.h-1):t.y;
-      const w=west?t.x+t.w-x:clamp(t.w+sx,1,6-x);
-      const h=north?t.y+t.h-y:clamp(t.h+sy,1,3-y);
-      const candidate={...t,x,y,w,h};
-      const valid=fits(candidate,i);
-      button.classList.toggle("blocked",!valid);
-      if(!valid) return;
-      next=candidate;
-      if(t.action==="Media") button.classList.toggle("fitMedia",w===2 && h===3);
-      button.style.gridArea=[y+1,x+1,y+h+1,x+w+1].join("/");
-      $("previewNote").textContent=w+" × "+h+" cells";
-    };
-    function finish(commit) {
-      grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null;
-      if(!button.isConnected) return;
-      if(commit && ["x","y","w","h"].some(k=>next[k]!==t[k]))
-        edit(()=>{ selected=i; page().tiles[i]=next; });
-      else { selected=i; render(); }
-    }
-    grip.onpointerup=()=>finish(true);
-    grip.onpointercancel=grip.onlostpointercapture=()=>finish(false);
-  };
-}
-
-function libraryTab(shortcuts) {
-  $("shortcutTab").setAttribute("aria-pressed",String(shortcuts));
-  $("widgetTab").setAttribute("aria-pressed",String(!shortcuts));
-  $("widgets").hidden=shortcuts;
-  $("shortcutPanel").hidden=$("addApp").hidden=!shortcuts;
-}
-$("widgetTab").onclick=()=>libraryTab(false);
-$("shortcutTab").onclick=()=>libraryTab(true);
-function filterShortcuts() {
-  const q=$("filter").value.trim().toLowerCase();
-  let shown=0;
-  for(const node of document.querySelectorAll("#shortcutPanel button")) {
-    node.hidden=!node.textContent.toLowerCase().includes(q);
-    if(!node.hidden) shown++;
-  }
-  $("emptySearch").hidden=shown!==0;
-}
-$("filter").oninput=filterShortcuts;
 $("deselect").onclick=()=>{selected=-1;render();};
 $("expand").onclick=()=>{
   const full=document.body.classList.toggle("expanded");
@@ -496,7 +559,7 @@ document.addEventListener("keydown",e=>{
       e.preventDefault();
       e.target.blur();
       $("save").click();
-    } else if(e.key==="Enter" && e.target.matches("#label,#name")) e.target.blur();
+    } else if(e.key==="Enter" && e.target.matches("#label,#name,input[type=number]")) e.target.blur();
     return;
   }
   const key=e.key.toLowerCase();
@@ -509,7 +572,9 @@ document.addEventListener("keydown",e=>{
   } else if(tile() && key==="delete") $("deleteTile").click();
   else if(tile() && key.startsWith("arrow")) {
     e.preventDefault();
-    place({tile:selected},tile().x+(key==="arrowright")-(key==="arrowleft"),tile().y+(key==="arrowdown")-(key==="arrowup"));
+    const step=e.shiftKey ? .1 : .01;
+    place({tile:selected},roundCell(tile().x+step*((key==="arrowright")-(key==="arrowleft"))),
+      roundCell(tile().y+step*((key==="arrowdown")-(key==="arrowup"))));
   }
 });
 const clockDefault = {face:"World map",color:"#ffc35a",brightness:100,military:false,seconds:true};
@@ -589,7 +654,44 @@ function drawClock(settings=clockConfig()) {
 function applyClock(change) {
   edit(()=>{deck.clock={...clockConfig(),...change};});
 }
+const palette = {
+  Silver:"#bbbbbb", Mint:"#b7f2ca", Lavender:"#c8ceff", Coral:"#ffa6aa",
+  Apricot:"#ffca80", Sky:"#c6e2ff", Gold:"#ffe169", Lilac:"#e8cffa",
+  Seafoam:"#bffbe9", Teal:"#7acacd", Rose:"#eaa0bb", Sand:"#c4b891",
+  Red:"#ff1616", Orange:"#fa6b50"
+};
+function markChoice(group,value) {
+  for(const b of $(group).children) b.setAttribute("aria-pressed",b.value===String(value).toLowerCase());
+}
+for(const id of ["clockSwatches","tileSwatches"]) {
+  for(const [name,color] of Object.entries(palette)) {
+    const b=button($(id),"",()=>{
+      if(id==="clockSwatches") {
+        setClockColor(color);
+        editingClockColor=false;
+        clockPanel();
+      } else if(tile().color!==color) edit(()=>tile().color=color);
+    });
+    b.value=color;
+    b.title=name+" · "+color.toUpperCase();
+    b.setAttribute("aria-label",name);
+    b.style.setProperty("--sample",color);
+  }
+}
+for(const angle of [0,90,180,270]) {
+  const b=button($("rotation"),angle+"°",()=>{
+    if((tile().rotation||0)!==angle) edit(()=>tile().rotation=angle);
+  });
+  b.value=angle;
+}
+$("addFrame").onclick=()=>place({action:""},0,0);
+$("toggleDock").onclick=()=>{
+  $("device").classList.add("dockChanging");
+  const hidden=$("device").classList.toggle("hideDock");
+  $("toggleDock").textContent=hidden?"Show dock":"Hide dock";
+};
 function clockPanel() {
+  markChoice("clockSwatches",clockConfig().color);
   const c=clockConfig();
   $("clockFace").value=c.face;
   $("clockColor").value=$("clockHex").value=c.color;
@@ -636,6 +738,7 @@ function setClockColor(value) {
   if(!editingClockColor) recordEdit();
   editingClockColor=true;
   deck.clock={...(config.clockColorOnly ? deck.clock : clockConfig()),color};
+  markChoice("clockSwatches",color);
   drawClock();
   document.querySelectorAll("#canvas .timeTile").forEach(b=>b.style.setProperty("--ink",color));
   $("undo").disabled=false;
@@ -724,9 +827,14 @@ function render() {
   $("position").textContent=(index+1)+" of "+deck.pages.length;
   $("mode").replaceChildren(icon("phone"),document.createTextNode("Landscape"));
   $("dockSettings").hidden=p.type!=="Dock";
-  $("badge").textContent=grid?"6 × 3 grid":p.type==="Dock"?"4 columns":"Built-in";
-  $("previewNote").textContent=grid?p.tiles.reduce((n,t)=>n+t.w*t.h,0)+" / 18 cells used":"Illustrative preview";
+  $("badge").textContent=grid?COLS+" × "+ROWS+" grid":p.type==="Dock"?"4 columns":"Built-in";
+  $("previewNote").textContent=grid?p.tiles.length+" / "+CELLS+" placements":"Illustrative preview";
+  displayBrightness(deck.wallpaperBrightness ?? 42);
+  $("device").classList.remove("dockChanging");
   $("stage").classList.toggle("gridStage",grid);
+  $("toggleDock").hidden=!grid;
+  $("addFrame").hidden=!grid;
+  $("addFrame").disabled=grid && p.tiles.length>=CELLS;
   $("undo").disabled = !past.length;
   $("redo").disabled = !future.length;
   $("up").disabled = index === 0;
@@ -734,7 +842,7 @@ function render() {
   $("name").value = $("title").textContent = p.name;
   $("visible").checked = p.visible;
   $("visible").disabled = p.visible && deck.pages.filter(p=>p.visible).length===1;
-  $("library").hidden = $("gridActions").hidden = !grid;
+  $("gridActions").hidden = !grid;
   const selecting = $("inspector").hidden && !!tile();
   $("inspector").hidden = !tile();
   if(selecting) document.querySelector(".properties").scrollTop=0;
@@ -769,41 +877,41 @@ function render() {
   if (!grid) {
     preview(p,dockScroll);
     if(p.type!=="Dock") {
-      $("hint").append(element("span","",p.type==="Clock"?"Preview only. Save your settings, then tap Refresh on the phone.":"Built-in pages have fixed controls."));
+      $("hint").append(element("span","",p.type==="Clock"?"Preview only. Click Refresh phone to apply.":"Built-in pages have fixed controls."));
       button($("hint"),"Create a custom grid",addGrid);
     }
   } else {
-    $("hint").append(element("span","",tile()?"Drag a corner to resize. Move with arrow keys or drag the tile.":"Click a widget below or drag it onto the grid."));
-    for (let j=0;j<18;j++) {
-      const cell = document.createElement("button");
-      const x = j%6, y = Math.floor(j/6);
-      cell.className = "cell";
-      cell.style.gridArea = (y+1)+" / "+(x+1);
-      cell.setAttribute("aria-label","Add widget · Column "+(x+1)+", row "+(y+1));
-      cell.onclick = () => {
-        const pick=$("pick");
-        pick.replaceChildren();
-        const top=element("div","line");
-        top.append(element("h2","","Add widget"));
-        button(top,"Close",()=>pick.close());
-        pick.append(top);
-        for (const [name,actions] of Object.entries({...config.groups,"Desktop shortcuts":[...Object.keys(config.added),...config.shortcuts]})) {
-          pick.append(element("h3","",name));
-          const group=element("div","palette");
-          for(const action of actions) button(group,titleOf(action),()=>{pick.close();place({action},x,y);}).prepend(icon(action));
-          pick.append(group);
-        }
-        pick.showModal();
-      };
-      target(cell,d => !("page" in d),d => place(d,x,y));
-      canvas.append(cell);
+    $("hint").append(element("span","",tile()?"Drag to move. Pull any edge or corner to resize. Arrow keys nudge.":"Click to add a widget or drag an empty edge to size a placeholder."));
+    for(let j=0;j<CELLS;j++) {
+      const frame=blank(j%COLS,Math.floor(j/COLS));
+      const cell=button(canvas,"",()=>chooseWidget(frame));
+      cell.className="cell";
+      positionBox(cell,frame);
+      cell.setAttribute("aria-label","Add widget · Column "+(frame.x+1)+", row "+(frame.y+1));
+      if(fits(frame)) enableGeometry(cell,frame,-1);
+      else cell.classList.add("partial");
+      target(cell,d=>"action" in d,(d,event)=>{
+        const r=canvas.getBoundingClientRect();
+        place(d,roundCell((event.clientX-r.left)*COLS/r.width-.5),
+          roundCell((event.clientY-r.top)*ROWS/r.height-.5));
+      });
     }
     p.tiles.forEach((t,i) => {
       const b = button(canvas,"",() => { selected = i; render(); });
       b.append(element("span","tileLabel",t.label || titleOf(t.action).replace(/^Open /,"")));
       b.setAttribute("aria-label",t.label || t.action);
       b.className = "tile"+(selected === i ? " selected" : "");
-      b.style.gridArea = [t.y+1,t.x+1,t.y+t.h+1,t.x+t.w+1].join("/");
+      positionBox(b,t);
+      enableGeometry(b,t,i);
+      if(!t.action) {
+        b.classList.add("placeholder");
+        b.setAttribute("aria-label","Empty placeholder");
+        b.querySelector(".tileLabel").remove();
+        b.prepend(icon("plus"));
+        b.onclick=()=>{selected=i;render();chooseWidget(t,i);};
+        target(b,d=>"action" in d,d=>place({tile:i,action:d.action}));
+        return;
+      }
       b.style.setProperty("--ink",tileInk(t));
       const val = document.createElement("b");
       if(Object.hasOwn(sample,t.action)) {
@@ -814,7 +922,7 @@ function render() {
         }
       }
       else val.append(dockIcon(t.action));
-      for(let y=t.y;y<t.y+t.h;y++) for(let x=t.x;x<t.x+t.w;x++) canvas.children[y*6+x].hidden=true;
+
       b.prepend(val);
       if(["Open Music","Now playing"].includes(t.action)) {
         b.classList.add("albumTile");
@@ -840,28 +948,41 @@ function render() {
       if(t.action==="Media") {
         b.classList.toggle("fitMedia",t.w===2 && t.h===3);
         b.classList.add("mediaTile");
-        b.title="Swipe on your phone to browse. Tap to manage files.";
-        previewMedia(b);
+        b.title="Hold to adjust the crop. Swipe on your phone to browse.";
+        b.oncontextmenu=e=>e.preventDefault();
       }
-      draggable(b,{tile:i});
-      for(const corner of ["nw","ne","sw","se"]) addHandle(b,t,i,corner);
+      const content=element("span","tileContent");
+      content.append(...Array.from(b.childNodes).filter(n=>!n.classList?.contains("resize")));
+      content.style.transform="rotate("+(t.rotation||0)+"deg)";
+      if(t.rotation%180) content.classList.add("sideways");
+      b.append(content);
+      if(t.action==="Media") previewMedia(b);
+
     });
     scheduleClock();
     if (tile()) {
       $("presetRow").hidden = !tile().action.startsWith("Monitor: ");
       $("preset").value = tile().action;
+      $("adjustCrop").hidden=tile().action!=="Media";
+      $("adjustCrop").onclick=()=>openCrop(document.querySelector(".tile.selected"));
       $("manageMedia").hidden = !["Media","Media library"].includes(tile().action);
-      $("action").replaceChildren(icon(tile().action),document.createTextNode(tile().action));
+      $("action").replaceChildren(icon(tile().action),document.createTextNode(tile().action || "Empty placeholder"));
       button($("hint"),"Edit widget",() => {
         if (document.body.classList.contains("expanded")) $("expand").click();
         $("inspector").scrollIntoView({block:"start"});
-        $("label").focus({preventScroll:true});
+        $("w").focus({preventScroll:true});
       }).className="editWidget";
       $("color").value=$("colorHex").value=tileInk(tile());
+      markChoice("rotation",tile().rotation||0);
+      markChoice("tileSwatches",tileInk(tile()));
+      $("fillFrame").hidden=!!tile().action;
+      $("fillFrame").onclick=()=>chooseWidget(tile(),selected);
+      $("label").parentElement.hidden=["","Time","Media"].includes(tile().action);
       $("autoColor").disabled=tile().color==="Dock";
-      $("tileColorRow").hidden=["Media","Time"].includes(tile().action);
+      $("tileColorRow").hidden=["","Media","Time"].includes(tile().action);
       $("label").placeholder = tile().action;
-      for (const key of ["w","h","label"]) $(key).value = tile()[key];
+      geometryFields(tile());
+      $("label").value=tile().label;
     }
   }
   updateStatus();
@@ -893,28 +1014,45 @@ $("visible").onchange = e => {
 };
 $("name").onchange = e => edit(() => page().name = e.target.value.trim() || page().type);
 $("deleteTile").onclick = () => edit(() => { page().tiles.splice(selected,1); selected = -1; });
-for (const k of ["w","h","label"]) {
-  for (let n=1;n<=({w:6,h:3}[k] || 0);n++) $(k).add(new Option(n,n));
-  $(k).onchange = e => {
-    const val = ["w","h"].includes(k) ? +e.target.value : e.target.value;
-    if (!fits({...tile(),[k]:val},selected)) {
-      e.target.value = tile()[k];
-      return message("That size overlaps another widget or leaves the grid.",true);
+$("label").onchange=e=>edit(()=>tile().label=e.target.value);
+for(const k of ["x","y","w","h"]) {
+  $(k).onchange=e=>{
+    const val=roundCell(e.target.valueAsNumber);
+    if(!fits({...tile(),[k]:val},selected)) {
+      geometryFields(tile());
+      return message("Keep the frame inside the panel and clear of other widgets.",true);
     }
-    edit(() => tile()[k] = val);
+    if(tile()[k]!==val) edit(()=>tile()[k]=val);
   };
 }
 $("undo").onclick = () => restore(past,future);
 $("redo").onclick = () => restore(future,past);
-$("save").onclick = async () => {
+function displayBrightness(value) {
+  $("wallLevel").value=value;
+  $("wallPercent").textContent=value+"%";
+  $("wall").style.setProperty("--dim",(100-value)+"%");
+}
+$("wallToggle").onclick=()=>{
+  const controls=$("wallControls");
+  controls.hidden=!controls.hidden;
+  $("wallToggle").setAttribute("aria-expanded",String(!controls.hidden));
+};
+$("wallLevel").oninput=e=>displayBrightness(e.target.valueAsNumber);
+$("wallLevel").onchange=e=>edit(()=>deck.wallpaperBrightness=e.target.valueAsNumber);
+$("refreshPhone").onclick=()=>saveLayout(true);
+$("save").onclick=()=>saveLayout(false);
+async function saveLayout(refresh) {
   if (!deck) return;
-  $("save").disabled = true;
+  $("save").disabled = $("refreshPhone").disabled = true;
   try {
-    saved = JSON.stringify(await request(deck));
+    if(!refresh || dirty()) saved = JSON.stringify(await request(deck));
     render();
-    toast("Saved on PC. Tap ⋯ → Refresh on your phone.");
+    if(refresh) {
+      await request({},false,"/refresh");
+      toast("Refresh requested. Open ZweiScreen within a minute on USB or Wi-Fi.");
+    } else toast("Saved on PC. Click Refresh phone to apply.");
   } catch(e) { message(e.message,true); }
-  finally { $("save").disabled = false; }
+  finally { $("save").disabled = $("refreshPhone").disabled = false; }
 };
 $("download").onclick = () => {
   if (!deck) return;
@@ -942,17 +1080,6 @@ request().then(data => {
   saved = JSON.stringify(deck);
   for(const action of data.groups.Monitor.filter(a=>a.startsWith("Monitor: ")))
     $("preset").add(new Option(titleOf(action),action));
-  for(const name of Object.keys(data.groups)) {
-    const tab=button($("categories"),name,()=>chooseGroup(name));
-    tab.prepend(icon(name));
-  }
-  chooseGroup("Music");
-  for (const action of data.shortcuts) {
-    const id="shortcuts";
-    const b = button($(id),action,() => place({action}));
-    b.prepend(icon(action));
-    draggable(b,{action});
-  }
   renderApps();
   document.querySelector("main").hidden = false;
   watchWallpaper();
@@ -985,13 +1112,8 @@ function filterApps() {
   if (!list.childElementCount) list.textContent = "No matches. Enter the application path below.";
 }
 function renderApps() {
-  $("customShortcuts").replaceChildren();
   $("registered").replaceChildren();
   for (const [name,target] of Object.entries(config.added)) {
-    const b = button($("customShortcuts"),name,() => place({action:name}));
-    b.prepend(icon(name));
-    draggable(b,{action:name});
-    b.title = target;
     const row = document.createElement("div");
     row.className = "line";
     const label = document.createElement("strong");
@@ -1011,7 +1133,7 @@ function renderApps() {
     $("registered").append(row);
   }
 }
-$("manageApps").onclick = $("addApp").onclick = async () => {
+$("manageApps").onclick = async () => {
   if (!config) return;
   $("appForm").reset();
   $("applications").showModal();
@@ -1034,7 +1156,6 @@ $("appForm").onsubmit = async e => {
     config.added = await request({op:"add", name, target},false,"/applications");
     renderApps();
     render();
-    $("filter").value=""; filterShortcuts(); libraryTab(true);
     $("applications").close();
     message(name+" added to Desktop shortcuts and available in Dock actions. "+(dirty() ? "You still have unsaved layout changes." : ""));
   } catch(error) { appStatus(error.message,true); }
@@ -1059,11 +1180,36 @@ function stopWatching() {
   wallEvents?.close();
   wallEvents = null;
 }
+// The bridge wakes the editor on phone color and wallpaper changes.
+async function syncPhoneColor() {
+  const baseline=saved;
+  try {
+    const remote=(await request()).layout.clock?.color;
+    if(!remote || saved!==baseline) return;
+    const previous=JSON.parse(saved);
+    if(remote===previous.clock?.color) return;
+    const apply=data=>{
+      if(data.clock?.color===previous.clock?.color)
+        data.clock={...data.clock,color:remote};
+    };
+    const conflict=deck.clock?.color!==previous.clock?.color;
+    for(const entry of [...past,...future]) apply(entry.deck);
+    apply(deck);
+    apply(previous);
+    saved=JSON.stringify(previous);
+    updateStatus();
+    if(conflict) return toast("Phone color changed. Your draft color is still selected.");
+    if(!$("clockSettings").hidden) clockPanel();
+    drawClock();
+    document.querySelectorAll("#canvas .timeTile").forEach(b=>b.style.setProperty("--ink",remote));
+  } catch { /* Reconnect or reopening the editor reads the saved color. */ }
+}
 function watchWallpaper() {
   if (!deck || document.hidden || wallEvents) return;
   const stream = wallEvents = new EventSource("/wallpaper/events");
   stream.onmessage = event => {
     if (wallEvents !== stream) return;
+    syncPhoneColor();
     const state = JSON.parse(event.data);
     if (!state.revision) {
       if (!$("wall").hasAttribute("data-id")) previewFromPC();
@@ -1141,7 +1287,9 @@ async function previewMedia(button) {
   else preview.alt="";
   preview.onerror=()=>preview.remove();
   preview.src="/preview/"+stagedMedia.id+(video?"#t=0.01":"");
-  button.prepend(preview);
+  const crop=deck.mediaCrops?.[stagedMedia.id];
+  if(crop && !crop.reset) applyCrop(preview,crop);
+  button.querySelector(".tileContent").prepend(preview);
 }
 function showCollection(data) {
   stagedMedia=stagedItem(data);
@@ -1191,7 +1339,7 @@ async function artChange(op,id,kind) {
     if (op==="plain" || (op==="select" && kind==="background") ||
         (op==="remove" && id===$("wall").dataset.id)) showPCWallpaper(data);
     showCollection(data);
-    artStatus(op ? "Saved on PC. Tap ⋯ → Refresh on your phone." : "");
+    artStatus(op ? "Saved on PC. Click Refresh phone to apply." : "");
   } catch (e) { artStatus(e.message,true); }
   finally { $("artControls").disabled = false; }
 }
@@ -1223,7 +1371,73 @@ $("artFiles").onchange = async event => {
       count++;
       showCollection(data);
     }
-    artStatus("Saved on PC. Tap ⋯ → Refresh in ZweiScreen 1.2.0 or newer.");
+    artStatus("Saved on PC. Click Refresh phone to apply.");
   } catch (error) { artStatus(count+" of "+files.length+" saved. "+error.message,true); }
   finally { $("artControls").disabled = false; }
 };
+
+function applyCrop(view,crop) {
+  const point=crop.x*100+"% "+crop.y*100+"%";
+  Object.assign(view.style,{objectFit:"cover",objectPosition:point,transformOrigin:point,
+    transform:"scale("+crop.zoom+")"});
+}
+
+function openCrop(node) {
+  const source=node?.querySelector(".mediaPreview");
+  if(!source || !stagedMedia) return toast("Add a file to the PC media library or hold the media on your phone.",true);
+  const id=stagedMedia.id, dialog=$("cropDialog"), frame=$("cropFrame");
+  const ratio=source.clientWidth/source.clientHeight;
+  const view=source.cloneNode();
+  view.removeAttribute("style");
+  frame.style.aspectRatio=String(ratio);
+  frame.style.width="min(100%, "+ratio*46+"dvh)";
+  frame.replaceChildren(view);
+  const initial=deck.mediaCrops?.[id];
+  const center={x:.5,y:.5,zoom:1};
+  let draft=initial && !initial.reset ? {...initial} : null;
+  function draw() {
+    const crop=draft??center;
+    $("cropZoom").value=crop.zoom;
+    $("cropAmount").textContent=Math.round(crop.zoom*100)+"%";
+    applyCrop(view,crop);
+    if(!draft && node.classList.contains("fitMedia")) view.style.objectFit="contain";
+  }
+  function adjust(dx,dy,zoom) {
+    const aspect=(view.naturalWidth||view.videoWidth)/(view.naturalHeight||view.videoHeight);
+    if(!Number.isFinite(aspect) || !aspect) return;
+    const w=frame.clientWidth,h=frame.clientHeight,prev=draft??center;
+    function position(value,delta,base,size) {
+      const overflow=base*zoom-size;
+      if(overflow<.01) return .5;
+      const shift=(value-.5)*(base*prev.zoom-size)*zoom/prev.zoom;
+      return Math.max(0,Math.min(1,.5+(shift-delta)/overflow));
+    }
+    draft={x:position(prev.x,dx,Math.max(w,h*aspect),w),
+      y:position(prev.y,dy,Math.max(h,w/aspect),h),zoom};
+    draw();
+  }
+  frame.onpointerdown=e=>{
+    if(!e.isPrimary || e.button!==0) return;
+    frame.setPointerCapture(e.pointerId);
+    let x=e.clientX,y=e.clientY;
+    frame.onpointermove=m=>{
+      if(m.pointerId!==e.pointerId) return;
+      adjust(m.clientX-x,m.clientY-y,draft?.zoom??1);
+      x=m.clientX;y=m.clientY;
+    };
+  };
+  frame.onlostpointercapture=()=>frame.onpointermove=null;
+  $("cropZoom").oninput=e=>adjust(0,0,e.target.valueAsNumber);
+  $("cropReset").onclick=()=>{draft=null;draw();};
+  $("cropCancel").onclick=()=>dialog.close();
+  $("cropApply").onclick=()=>{
+    dialog.close();
+    edit(()=>{
+      deck.mediaCrops??={};
+      deck.mediaCrops[id]={...(draft??{reset:true}),revision:crypto.randomUUID().replaceAll("-","")};
+    });
+  };
+  dialog.onclose=()=>frame.replaceChildren();
+  draw();
+  dialog.showModal();
+}

@@ -28,6 +28,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.input.pointer.*
@@ -76,7 +78,8 @@ fun Wallpaper(active: Boolean, hidden: Boolean) {
     if (hidden) return
     if (id != "") {
         Artwork(id, active && Motion.current, wallpaper = true)
-        Spacer(M.fillMaxSize().background(Color.Black.copy(.58f)))
+        val brightness = Pref.current["wallpaperBrightness"]?.toIntOrNull() ?: 42
+        Spacer(M.fillMaxSize().background(Color.Black.copy(1f - brightness / 100f)))
     }
     val tint by animateFloatAsState(if (C == Light) .85f else 0f, tween(110), label = "Tint")
     Spacer(M.fillMaxSize().background(Light.bg.copy(tint)))
@@ -222,7 +225,8 @@ fun Library(kind: String, close: () -> Unit) {
 }
 
 @Composable
-private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper: Boolean = false, fit: Boolean = false, muted: Boolean = false) {
+private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper: Boolean = false, fit: Boolean = false, muted: Boolean = false,
+                    crop: MediaCrop? = null, onAspect: ((Float) -> Unit)? = null) {
     val ctx = LocalContext.current
     val file = remember(id) { File(artDir(ctx), id) }
     val movie = video(id)
@@ -274,7 +278,9 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
                         .getOrNull()
                 }
         }
-    Box(M.fillMaxSize().clipToBounds()) {
+    val aspect = drawable?.let { it.intrinsicWidth.toFloat() / it.intrinsicHeight } ?: 0f
+    LaunchedEffect(aspect) { if (aspect > 0 && aspect.isFinite()) onAspect?.invoke(aspect) }
+    Box(M.fillMaxSize().clipToBounds().cropFrame(crop, aspect)) {
         val image = drawable
         if (image != null) {
             AndroidView(
@@ -374,7 +380,8 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
 // Both screens read the same library and use one selection. Restoring an off-screen
 // pager must never overwrite a newer choice from another page or the library sheet.
 @Composable
-private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit: Boolean, muted: Boolean = false) {
+private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit: Boolean,
+                       muted: Boolean = false, tap: (() -> Unit)? = null) {
     val vm = VM.current
     val current = Pref.current["media"]
     val active = Active.current && enabled
@@ -394,8 +401,37 @@ private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit:
             }
         }
         VerticalPager(pager, M.fillMaxSize(), userScrollEnabled = active) { i ->
-            Artwork(list[i % count], active && play && pager.settledPage == i &&
-                !pager.isScrollInProgress, fit = fit, muted = muted)
+            val id = list[i % count]
+            val prefs = Pref.current
+            val hash = id.drop(1).substringBefore('_')
+            val remote = remember(prefs["deckLayout"], hash) {
+                prefs["deckLayout"]?.let { org.json.JSONObject(it).optJSONObject("mediaCrops")?.optJSONObject(hash) }
+            }
+            val cropKey = "mediaCrop.$hash"
+            val revision = remote?.s("revision").orEmpty()
+            val local = prefs[cropKey]?.takeIf { it.substringBefore(':') == revision }?.substringAfter(':')
+            val crop = when {
+                local == "reset" -> null
+                local != null -> MediaCrop.decode(local)
+                remote != null && !remote.optBoolean("reset") ->
+                    MediaCrop(remote.n("x").toFloat(), remote.n("y").toFloat(), remote.n("zoom").toFloat())
+                else -> null
+            }
+            val editor = LocalCropEditor.current
+            var frame by remember { mutableStateOf(IntSize.Zero) }
+            Box(M.fillMaxSize().onSizeChanged { frame = it }.combinedClickable(
+                enabled = active, interactionSource = null, indication = null,
+                onLongClickLabel = "Adjust crop", onLongClick = {
+                    if (frame.width > 0 && frame.height > 0) {
+                        editor.value = CropRequest(id, frame.width.toFloat() / frame.height,
+                            crop, fit, cropKey, revision)
+                    }
+                },
+                onClick = { tap?.invoke() },
+            )) {
+                Artwork(id, active && play && pager.settledPage == i &&
+                    !pager.isScrollInProgress, fit = fit && crop == null, muted = muted, crop = crop)
+            }
         }
     }
 }
@@ -403,7 +439,7 @@ private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit:
 @Composable
 internal fun MediaTile(fit: Boolean, open: () -> Unit) {
     val list = files(Pref.current, "media")
-    Box(M.fillMaxSize().clipToBounds().clickable(onClick = open)
+    Box(M.fillMaxSize().clipToBounds().clickable(enabled = list.isEmpty(), onClick = open)
         .semantics { contentDescription = "Media library" }, Alignment.Center) {
         if (list.isEmpty()) {
             Texture()
@@ -411,7 +447,7 @@ internal fun MediaTile(fit: Boolean, open: () -> Unit) {
                 Icon("folder", 25, Dark.red)
                 Txt("Add media", 13, Dark.text)
             }
-        } else MediaPager(list, enabled = true, play = true, fit = fit, muted = true)
+        } else MediaPager(list, enabled = true, play = true, fit = fit, muted = true, tap = open)
     }
 }
 
@@ -434,9 +470,9 @@ fun Media(full: Boolean, expand: (Boolean) -> Unit) {
                 .background(Color.Black)
         ) {
             if (list.isNotEmpty()) {
-                Box(M.fillMaxSize().clickable(enabled = full, interactionSource = null,
-                    indication = null) { expand(false) }) {
-                    MediaPager(list, enabled = !sheet, play = full && amount == 1f, fit = false)
+                Box(M.fillMaxSize()) {
+                    MediaPager(list, enabled = !sheet, play = full && amount == 1f, fit = false,
+                        tap = { if (full) expand(false) })
                 }
             }
             else Txt("Add a GIF, video, or image.", 16, Dark.muted, body, M.align(Alignment.Center))
@@ -455,4 +491,108 @@ fun Media(full: Boolean, expand: (Boolean) -> Unit) {
         }
     }
     if (sheet) Library("media") { sheet = false }
+}
+
+// Position is a fraction of the available overflow, so the same crop adapts to another frame.
+internal data class MediaCrop(val x: Float = .5f, val y: Float = .5f, val zoom: Float = 1f) {
+    fun encode() = "$x,$y,$zoom"
+    companion object {
+        fun decode(value: String): MediaCrop {
+            val (x, y, zoom) = value.split(',').map { it.toFloat() }
+            return MediaCrop(x, y, zoom)
+        }
+    }
+
+    fun drag(width: Float, height: Float, aspect: Float, dx: Float, dy: Float, factor: Float): MediaCrop {
+        val z = (zoom * factor).coerceIn(1f, 5f)
+        fun move(pos: Float, delta: Float, base: Float, frame: Float): Float {
+            val extra = base * z - frame
+            if (extra < .01f) return .5f
+            val shift = (pos - .5f) * (base * zoom - frame) * z / zoom
+            return (.5f + (shift - delta) / extra).coerceIn(0f, 1f)
+        }
+        return MediaCrop(move(x, dx, max(width, height * aspect), width),
+            move(y, dy, max(height, width / aspect), height), z)
+    }
+}
+
+// Render at the media aspect and scale one layer for stills, GIFs and playing video alike.
+private fun Modifier.cropFrame(crop: MediaCrop?, aspect: Float): Modifier {
+    if (crop == null || aspect <= 0 || !aspect.isFinite()) return this
+    return layout { measurable, constraints ->
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val sw = min(w.toFloat(), h * aspect).roundToInt().coerceAtLeast(1)
+        val sh = min(h.toFloat(), w / aspect).roundToInt().coerceAtLeast(1)
+        val child = measurable.measure(Constraints.fixed(sw, sh))
+        val scale = max(w.toFloat() / sw, h.toFloat() / sh) * crop.zoom
+        layout(w, h) {
+            child.placeWithLayer(0, 0) {
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = scale
+                scaleY = scale
+                translationX = (w - sw * scale) * crop.x
+                translationY = (h - sh * scale) * crop.y
+            }
+        }
+    }
+}
+
+internal data class CropRequest(val id: String, val ratio: Float, val initial: MediaCrop?,
+                                val fit: Boolean, val preference: String, val revision: String)
+
+internal val LocalCropEditor = staticCompositionLocalOf<MutableState<CropRequest?>> {
+    error("Missing crop editor")
+}
+
+@Composable
+internal fun CropEditor(request: CropRequest, close: () -> Unit) {
+    val (id, ratio, initial, fit) = request
+    val vm = VM.current
+    var draft by remember(request) { mutableStateOf(initial) }
+    var aspect by remember(id) { mutableFloatStateOf(0f) }
+    androidx.activity.compose.BackHandler(onBack = close)
+    // Stay in the activity's immersive window. Consume touches outside the frame too.
+    Box(M.fillMaxSize().background(Color(0xff101114)).pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Final) }
+    }) {
+        Column(M.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Txt("Drag to position · Pinch to zoom", 15, Dark.text)
+            BoxWithConstraints(M.weight(1f).fillMaxWidth(), Alignment.Center) {
+                val width = minOf(maxWidth, maxHeight * ratio)
+                Box(M.size(width, width / ratio).background(Color.Black).clipToBounds()
+                    .pointerInput(aspect) {
+                        if (aspect > 0) detectTransformGestures { _, pan, zoom, _ ->
+                            draft = (draft ?: MediaCrop()).drag(size.width.toFloat(), size.height.toFloat(),
+                                aspect, pan.x, pan.y, zoom)
+                        }
+                    }) {
+                    Artwork(id, false, fit = fit && draft == null, crop = draft, onAspect = { aspect = it })
+                    Canvas(M.fillMaxSize()) {
+                        for (i in 1..2) {
+                            val x = size.width * i / 3
+                            val y = size.height * i / 3
+                            drawLine(Color.White.copy(.45f), Offset(x, 0f), Offset(x, size.height))
+                            drawLine(Color.White.copy(.45f), Offset(0f, y), Offset(size.width, y))
+                        }
+                        drawRect(Color.White, style = Stroke(2.dp.toPx()))
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Key("Cancel", click = close)
+                Key("Reset") { draft = null }
+                for ((label, factor) in listOf("−" to .8f, "+" to 1.25f)) {
+                    Key(label, enabled = aspect > 0) {
+                        draft = (draft ?: MediaCrop()).drag(ratio * 1000, 1000f, aspect, 0f, 0f, factor)
+                    }
+                }
+                Key("Save", selected = true, enabled = aspect > 0) {
+                    vm.save(request.preference to (request.revision + ":" + (draft?.encode() ?: "reset")))
+                    close()
+                }
+            }
+        }
+    }
 }

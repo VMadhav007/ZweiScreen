@@ -31,6 +31,11 @@ class DeviceChecks : Instrumentation() {
     override fun onStart() {
         val report = Bundle()
         try {
+            if (args.getString("grid") == "true") {
+                checkGrid(report)
+                finish(-1, report)
+                return
+            }
             if (args.getString("album") == "true") {
                 checkAlbum(report)
                 finish(-1, report)
@@ -108,6 +113,33 @@ class DeviceChecks : Instrumentation() {
             report.putString("failure", e.stackTraceToString().take(1200))
         }
         finish(if (report.containsKey("failure")) 0 else -1, report)
+    }
+
+    private fun checkGrid(report: Bundle) {
+        check(targetContext.packageName.endsWith(".qa"))
+        val tiles = (0 until 32).joinToString(",") { i ->
+            val angle = if (i < 4) i * 90 else 0
+            val action = if (i in 4..7) "Time" else "Stopwatch"
+            """{"action":"$action","label":"Cell ${i+1}","color":"Mint","x":${i%8},"y":${i/8},"w":1,"h":1,"rotation":$angle}"""
+        }
+        val layout = """{"version":1,"pages":[{"type":"Grid","name":"Custom","visible":true,"tiles":[$tiles]}]}"""
+        runBlocking {
+            targetContext.store.edit {
+                it[stringPreferencesKey("deckLayout")] = layout
+                it[stringPreferencesKey("ink")] = "#b7f2ca"
+            }
+        }
+        screen = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        sleep(2400)
+        val w = screen.window.decorView.width
+        val h = screen.window.decorView.height
+        capture("grid-open")
+        swipe(w/2, h*9/10, w/2, h-2)
+        capture("grid-full")
+        swipe(w/2, h-12, w/2, h*2/3)
+        capture("grid-restored")
+        report.putString("grid", "Captured 8 x 4 grid before, during and after full screen")
     }
 
     private fun checkAlbum(report: Bundle) {

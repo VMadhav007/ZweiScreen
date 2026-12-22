@@ -97,6 +97,7 @@ fun two(n: Int) = n.toString().padStart(2, '0')
 fun FaceSettings() {
     val p = Pref.current
     val vm = VM.current
+    val bridge = Link.current
     val selected = if (hexInk(p["ink"]) != null) -1 else p["ink"]?.toIntOrNull() ?: 0
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt("Clock color", 16, C.text, pixel)
@@ -113,12 +114,15 @@ fun FaceSettings() {
             Box(
                 M.size(36.dp)
                     .background(c)
-                    .border(2.dp, if (selected == i) C.red else C.panel)
-                    .clickable { vm.save("ink" to i) }
+                    .border(2.dp, if (selected == i || hexInk(p["ink"]) == c) C.red else C.panel)
+                    .clickable {
+                        val hex = "#%06x".format(c.toArgb() and 0xffffff)
+                        vm.setClockColor(bridge, hex)
+                    }
                     .semantics { contentDescription = swatches[i] },
                 Alignment.Center,
             ) {
-                if (selected == i) Icon("check", 20, Color.Black)
+                if (selected == i || hexInk(p["ink"]) == c) Icon("check", 20, Color.Black)
             }
         }
     }
@@ -396,7 +400,7 @@ private fun Dial(
             textSize = 136f
         }
     }
-    val ink = if (analog) hexInk(Pref.current["ink"]) ?: Color.White else C.text
+    val ink = hexInk(Pref.current["ink"]) ?: if (analog) Color.White else C.text
     val day = now.format(DateTimeFormatter.ofPattern("EEE")).uppercase()
     Canvas(M.fillMaxSize()) {
         val sx = size.width / 660

@@ -13,8 +13,8 @@ android {
         applicationId 'com.vmadhav007.phonedeck.nativeapp'
         minSdk 29
         targetSdk 35
-        versionCode 21
-        versionName '1.5.5'
+        versionCode 28
+        versionName '1.6.6'
     }
     signingConfigs {
         localRelease {

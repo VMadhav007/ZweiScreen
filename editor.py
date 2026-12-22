@@ -18,7 +18,7 @@ else:
 
 
 class Editor(BaseHTTPRequestHandler):
-    lock = threading.Lock()
+    lock = layout.layout_lock
     art_lock = threading.Lock()
 
     def reply(self, status, data, mime="application/json"):
@@ -68,7 +68,7 @@ class Editor(BaseHTTPRequestHandler):
             if self.command == "POST" and self.headers.get("Origin") != "http://" + host:
                 return self.reply(403, "Invalid origin")
             return self.art()
-        if self.path not in ("/layout", "/applications") or self.headers.get("X-Zwei-Editor") != "1":
+        if self.path not in ("/layout", "/applications", "/refresh") or self.headers.get("X-Zwei-Editor") != "1":
             return self.reply(403, "Editor access required")
         try:
             with self.lock:
@@ -79,6 +79,8 @@ class Editor(BaseHTTPRequestHandler):
                     if not 0 < size <= 131072:
                         return self.reply(400, "Invalid file size")
                     data = json.loads(self.rfile.read(size))
+                    if self.path == "/refresh":
+                        return self.reply(200, {"id": layout.request_refresh()})
                     if self.path == "/applications":
                         return self.reply(200, custom_apps.update(data, apps))
                     choices = {**apps, **custom_apps.read()}
@@ -88,6 +90,8 @@ class Editor(BaseHTTPRequestHandler):
                     return self.reply(200, data)
                 if self.path == "/applications":
                     return self.reply(200, custom_apps.installed())
+                if self.path == "/refresh":
+                    return self.reply(405, "POST required")
                 added = custom_apps.read()
                 return self.reply(200, dict(layout=layout.read({**apps, **added}), defaults=layout.DEFAULT,
                                             added=added, clockColorOnly=True, dockActions=layout.DOCK_ACTIONS,

@@ -8,7 +8,7 @@ The signed release pairs over authorized USB. Unplug to use the same private Wi-
 
 ## Controls
 
-Tap the transparent Time widget to open Clock settings. The Clock page and Time widget share a color. Choose it on the phone or in the desktop editor, then save the web layout and tap Refresh on the phone for desktop changes.
+Tap the transparent Time widget to open Clock settings. The Clock page and Time widget share a color. Choose it on the phone or in the desktop editor, then click Refresh phone in the editor to apply desktop changes.
 
 On a custom grid, swipe up or down inside a Media tile. Tap it to open the shared Media library. Videos play muted inside a tile. Use Open Media for fullscreen playback with audio. Clock tools and monitor presets can be placed separately in the [editor](../docs/editor.md).
 

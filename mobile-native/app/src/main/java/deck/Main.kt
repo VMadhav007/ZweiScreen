@@ -117,11 +117,46 @@ class Deck(app: Application) : AndroidViewModel(app) {
     var transfer by mutableStateOf("")
         private set
 
-    fun refreshLayout(bridge: Bridge) {
+    private var colorSync: Job? = null
+
+    fun setClockColor(bridge: Bridge, color: String) {
+        save("ink" to color)
+        colorSync?.cancel()
+        colorSync = viewModelScope.launch {
+            delay(180)
+            try {
+                bridge.send("/clock-color", listOf("color" to color))
+            } catch (e: Exception) {
+                ensureActive()
+                feedback = "Clock color saved on phone only. Check the PC bridge."
+            }
+        }
+    }
+
+    suspend fun watchRefresh(bridge: Bridge) {
+        val key = stringPreferencesKey("pcRefresh")
+        var previous = store.data.first()[key].orEmpty()
+        while (currentCoroutineContext().isActive) {
+            try {
+                val id = bridge.get("/refresh?since=$previous").getString("id")
+                if (id.isEmpty()) continue
+                while (refreshing) delay(250)
+                refreshLayout(bridge, id)
+                previous = id
+            } catch (e: java.io.IOException) {
+                delay(if (e is BridgeError && e.status == 404) 60000 else 5000)
+            } catch (e: org.json.JSONException) {
+                delay(5000)
+            }
+        }
+    }
+
+    fun refreshLayout(bridge: Bridge, requestId: String? = null) {
         if (refreshing) return
         refreshing = true
         viewModelScope.launch {
             val message = try {
+                colorSync?.join()
                 val data = bridge.get("/layout")
                 if (wallpaperPending) wallpaperRetry.value++
                 val pages = parseLayout(data)
@@ -131,6 +166,9 @@ class Deck(app: Application) : AndroidViewModel(app) {
                 val clock = data.optJSONObject("clock")?.let(::clockPreferences)
                 store.edit { prefs ->
                     prefs[stringPreferencesKey("deckLayout")] = raw
+                    prefs[stringPreferencesKey("wallpaperBrightness")] =
+                        data.optInt("wallpaperBrightness", 42).coerceIn(0, 100).toString()
+                    if (requestId != null) prefs[stringPreferencesKey("pcRefresh")] = requestId
                     clock?.forEach { (key, value) -> prefs[stringPreferencesKey(key)] = value }
                 }
                 val result = art?.let {
