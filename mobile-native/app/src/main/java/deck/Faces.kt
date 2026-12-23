@@ -89,7 +89,7 @@ internal fun clockColor(ink: Int, accent: Color): Color = when {
 }
 
 @Composable
-internal fun clockAlpha(brightness: Float) = if (C == Dark) brightness else .7f + .3f * brightness
+internal fun clockAlpha(brightness: Float) = brightness.coerceIn(0f, 1f)
 
 fun two(n: Int) = n.toString().padStart(2, '0')
 
@@ -145,11 +145,11 @@ fun FaceSettings() {
         Txt("Clock brightness")
         Slider(
             "Clock brightness",
-            ((p["brightness"]?.toFloatOrNull() ?: 1f) - .25f) / .75f,
+            p["brightness"]?.toFloatOrNull() ?: 1f,
             true,
             M.weight(1f),
         ) {
-            vm.save("brightness" to (.25f + it * .75f))
+            vm.save("brightness" to it.coerceIn(0f, 1f))
         }
     }
 }

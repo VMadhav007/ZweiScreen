@@ -25,11 +25,47 @@ class ApplicationTests(unittest.TestCase):
         stack.enter_context(patch.object(deck_layout, "FILE", tmp / "layout.json"))
         self.add = dict(op="add", name="My application", target=sys.executable)
 
+    def test_registry_reuses_reads_and_tracks_replacements(self):
+        deck_layout.write_json(custom_apps.FILE, {"One": sys.executable})
+        with patch.object(json, "loads", wraps=json.loads) as parse:
+            custom_apps.read().clear()
+            self.assertEqual(custom_apps.read(), {"One": sys.executable})
+            self.assertEqual(parse.call_count, 1)
+            deck_layout.write_json(custom_apps.FILE, {"Two": sys.executable})
+            self.assertEqual(custom_apps.read(), {"Two": sys.executable})
+            self.assertEqual(parse.call_count, 2)
+
     def test_invalid_targets_and_reserved_names(self):
         for data in (dict(target="relative/path"), dict(target=sys.executable+" --help"),
                      dict(name="time"), dict(name="LOCK"), dict(name="   ")):
             with self.assertRaises(ValueError):
                 custom_apps.update({**self.add, **data}, {"Lock": True})
+        self.assertEqual(custom_apps.read(), {})
+
+    def test_shortcut_icon_overrides_and_reset(self):
+        custom_apps.update(dict(self.add, icon="Star 100"), {})
+        name = self.add["name"]
+        self.assertEqual(custom_apps.registry(), ({name: sys.executable}, {name: "Star 100"}))
+        for invalid in ("Unknown", 1, []):
+            with self.assertRaises(ValueError):
+                custom_apps.update(dict(op="icon", name=name, icon=invalid), {})
+        custom_apps.update(dict(op="icon", name=name, icon=""), {})
+        self.assertEqual(custom_apps.registry(), ({name: sys.executable}, {}))
+
+    def test_automatic_logos(self):
+        self.assertTrue(set(custom_apps.SITE_ICONS.values()) <= deck_layout.NAV_ICONS.keys())
+        for url, logo in (("https://music.youtube.com/", "YouTube Music"),
+                          ("https://WWW.GitHub.com/a", "GitHub"),
+                          ("https://www.youtube.com", "YouTube")):
+            self.assertEqual(custom_apps.default_icon(url), "Website · " + logo)
+        self.assertEqual(custom_apps.default_icon("https://notgithub.com"), "")
+        self.assertEqual(custom_apps.default_icon("https://youtube.com.example.org"), "")
+
+    def test_website_validation(self):
+        for url in ("file:///etc/passwd", "javascript:alert(1)", "https://", "http://a:b@host",
+                    "https://x:bad", "https://x/ a", "https://[", "https://x\\path"):
+            with self.assertRaises(ValueError):
+                custom_apps.update(dict(self.add, kind="website", target=url), {})
         self.assertEqual(custom_apps.read(), {})
 
     def test_dock_reference_protects_registered_app(self):
@@ -82,6 +118,25 @@ class ApplicationTests(unittest.TestCase):
                 self.assertEqual(call(editor,"/layout",deck_layout.DEFAULT)[0],200)
                 self.assertEqual(call(editor,"/applications",remove)[0],200)
                 self.assertNotIn(name,custom_apps.commands())
+                url = "https://example.org/path?q=1&other=2#section"
+                site = dict(op="add", kind="website", name="Site", target=url)
+                self.assertEqual(call(editor, "/applications", site)[0], 200)
+                connection = call(bridge, "/connection")[1]
+                self.assertNotIn(url, json.dumps(connection))
+                self.assertTrue(next(x for x in connection["shortcuts"] if x["label"]=="Site")["website"])
+                change = dict(op="icon", name="Site", icon="Shape 66")
+                self.assertEqual(call(editor, "/applications", change)[0], 200)
+                self.assertEqual(call(editor, "/layout")[1]["shortcutIcons"]["Site"], "Shape 66")
+                shortcuts = call(bridge, "/connection")[1]["shortcuts"]
+                self.assertEqual(next(x for x in shortcuts if x["label"]=="Site")["icon"], "Shape 66")
+                page["tiles"][0]["action"] = "Site"
+                data["pages"].append(dict(type="Dock", name="Dock", visible=True, tiles=[], dock=["Site"]))
+                self.assertEqual(call(editor, "/layout", data)[0], 200)
+                self.assertEqual(call(bridge, "/layout"), (200, data))
+                with patch.object(custom_apps, "launch", return_value=None) as launch:
+                    self.assertEqual(call(bridge,"/launch",dict(token="test",app=url))[0],400)
+                    self.assertEqual(call(bridge,"/launch",dict(token="test",app="Site"))[0],200)
+                    launch.assert_called_once_with(url)
             finally:
                 editor.shutdown()
                 bridge.shutdown()

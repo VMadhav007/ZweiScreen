@@ -51,7 +51,7 @@ fun Home(active: Boolean) {
     key(pages) {
         val editor = remember { mutableStateOf<CropRequest?>(null) }
         val crop = editor.value
-        CompositionLocalProvider(LocalCropEditor provides editor) {
+        CompositionLocalProvider(LocalCropEditor provides editor, LocalSymbols provides rememberSymbols()) {
             Box(M.fillMaxSize()) {
                 // Preserve the current page and dock position without exposing controls behind the crop.
                 Box(if (crop == null) M else M.clearAndSetSemantics {}.drawWithContent {}) {
@@ -74,10 +74,10 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
     fun kindAt(position: Int) = if (position == destination) shortcutKind(shortcut) else pages[position].kind
     val scope = rememberCoroutineScope()
     val vm = VM.current
-    val bridge = Link.current
     val motion = Motion.current
     var menu by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf("") }
+    var widgetSelection by remember { mutableStateOf("media") }
     var shown by rememberSaveable { mutableStateOf(true) }
     var full by rememberSaveable { mutableIntStateOf(-1) }
     val visible = shown && full < 0
@@ -111,6 +111,8 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
     // React Native SafeAreaView retains the landscape navigation inset in immersive mode.
     val safeSides = WindowInsets.displayCutout.union(WindowInsets.navigationBarsIgnoringVisibility)
         .only(WindowInsetsSides.Horizontal)
+    val dockData = feed("/connection?radios=1", 2500,
+        active && kindAt(pager.settledPage) == 0 && !pager.isScrollInProgress && sheet == "")
     Box(M.fillMaxSize().background(C.bg), Alignment.Center) {
         Wallpaper(active && sheet == "" && full != 1 && full != 3, full == 1 || full == 3)
         HorizontalPager(pager, M.fillMaxSize(), userScrollEnabled = full != 3 && full != 1) { position ->
@@ -165,19 +167,24 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                         }
                     }
                     when (index) {
-                        0 -> Dock(page.dock, ::open)
+                        0 -> Dock(page.dock, dockData, ::open)
                         1 -> Music(expanded, ::expand)
                         2 -> {
                             val action = if (position == destination) shortcut else ""
                             key(action) {
-                                Clock(expanded, visible, ::expand, clockTab(action),
-                                    openSettings = action == "Time")
+                                CompositionLocalProvider(OriginalClockFonts provides true) {
+                                    Clock(expanded, visible, ::expand, clockTab(action),
+                                        openSettings = action == "Time")
+                                }
                             }
                         }
                         3 -> Media(expanded, ::expand)
                         4 -> Monitor()
                         5 -> Metrics()
-                        else -> WidgetGrid(page.tiles, ::open)
+                        else -> WidgetGrid(page.tiles, ::open) { widget ->
+                            widgetSelection = "widgetMedia.${widget.widgetId}"
+                            sheet = "media"
+                        }
                     }
                 }
             }
@@ -219,14 +226,25 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 .fillMaxWidth()
                 .graphicsLayer { translationY = (1 - progress.value) * dockTravel.toPx() }
                 .then(if (visible) swipe else M)
-                .frame(C.panel, C.edge)
+                .then(if (C.style == AppTheme.Aura || C.style == AppTheme.Glow) {
+                    val shell = androidx.compose.foundation.shape.RoundedCornerShape(25.dp)
+                    M.clip(shell).background(C.nav).border(1.dp, Color.White.copy(.18f), shell)
+                } else M.frame(C.nav, C.edge))
                 .padding(3.dp)
         ) {
             val tab = (maxWidth - 46.dp) / pages.size
             val compact = tab < 60.dp || LocalDensity.current.fontScale > 1.2f
+            if (C.styled) {
+                val radius = if (C.style == AppTheme.Block) 0.dp else if (C.modern) 22.dp else 8.dp
+                Spacer(M.offset {
+                    IntOffset(((pager.currentPage + pager.currentPageOffsetFraction) * tab.toPx()).roundToInt(), 0)
+                }.width(tab).height(44.dp).background(C.pop, androidx.compose.foundation.shape.RoundedCornerShape(radius)))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 pages.forEachIndexed { i, page ->
                     val name = page.name
+                    val tabInk = if (C.modern) lerp(Color.Black, C.navInk,
+                        abs(pager.getOffsetDistanceInPages(i)).coerceIn(0f, 1f)) else C.navInk
                     Column(
                         M.width(tab)
                             .height(44.dp)
@@ -246,8 +264,8 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                         Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                         Alignment.CenterHorizontally,
                     ) {
-                        Icon(icons.getOrElse(page.kind) { "grid" }, 20)
-                        if (!compact) Txt(name, 10, C.muted)
+                        Icon(page.navIcon.ifBlank { icons.getOrElse(page.kind) { "grid" } }, 20, tabInk)
+                        if (!compact) Txt(name, if (C.cut) 13 else 10, if (C.styled) tabInk else C.muted)
                     }
                 }
                 Spacer(M.width(2.dp))
@@ -258,7 +276,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                         .semantics { contentDescription = "More settings" },
                     Alignment.Center,
                 ) {
-                    Icon("more", 22, if (menu) C.red else C.text)
+                    Icon("more", 22, if (C.modern) C.navInk else if (menu) C.red else C.text)
                 }
             }
             Row(
@@ -272,7 +290,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 },
                 Arrangement.spacedBy(1.dp),
             ) {
-                repeat(6) { Spacer(M.size(4.dp, 3.dp).background(C.red)) }
+                if (!C.modern) repeat(6) { Spacer(M.size(4.dp, 3.dp).background(C.red)) }
             }
         }
         if (!visible && full != 1)
@@ -306,36 +324,34 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 exit = fadeOut(tween(80)),
             ) {
                 Column(M.frame(C.panel, C.edge).padding(4.dp)) {
-                    val light = C == Light
-                    listOf(
-                            "Switch to " + (if (light) "dark" else "light") + " mode",
-                            "Background settings",
-                            if (vm.refreshing) "Refreshing…" else "Refresh",
-                        )
-                        .forEachIndexed { i, name ->
+                    listOf("Themes" to "sun", "Background settings" to "sliders")
+                        .forEach { (name, icon) ->
                             Row(
                                 M.width(226.dp)
                                     .height(44.dp)
                                     .clickable {
                                         menu = false
-                                        when (i) {
-                                            0 -> vm.save("light" to !light)
-                                            1 -> sheet = "background"
-                                            2 -> vm.refreshLayout(bridge)
-                                        }
+                                        sheet = if (name == "Themes") "themes" else "background"
                                     }
                                     .padding(horizontal = 12.dp),
                                 Arrangement.spacedBy(10.dp),
                                 Alignment.CenterVertically,
                             ) {
-                                Icon(listOf(if (light) "moon" else "sun", "sliders", "refresh")[i])
+                                Icon(icon)
                                 Txt(name, 16)
                             }
                         }
                 }
             }
         }
-        if (sheet.isNotEmpty()) Library(sheet) { sheet = "" }
+        when (sheet) {
+            "themes" -> Themes { sheet = "" }
+            "media" -> Library("media", widgetSelection) {
+                widgetSelection = "media"
+                sheet = ""
+            }
+            "background" -> Library("background") { sheet = "" }
+        }
         Alerts(active)
     }
 }

@@ -58,7 +58,7 @@ internal fun clockPreferences(clock: JSONObject): Map<String, String> {
     if (clock.length() == 1) return mapOf("ink" to color)
     val face = faces.indexOf(clock.getString("face"))
     val brightness = clock.getInt("brightness")
-    require(face >= 0 && brightness in 25..100)
+    require(face >= 0 && brightness in 0..100)
     return mapOf("face" to (face + 1).toString(), "ink" to color,
         "brightness" to (brightness / 100f).toString(),
         "seconds" to clock.getBoolean("seconds").toString(),
@@ -166,8 +166,10 @@ class Deck(app: Application) : AndroidViewModel(app) {
                 val clock = data.optJSONObject("clock")?.let(::clockPreferences)
                 store.edit { prefs ->
                     prefs[stringPreferencesKey("deckLayout")] = raw
-                    prefs[stringPreferencesKey("wallpaperBrightness")] =
-                        data.optInt("wallpaperBrightness", 42).coerceIn(0, 100).toString()
+                    val level = data.optInt("wallpaperBrightness", 42).coerceIn(0, 100).toString()
+                    val synced = stringPreferencesKey("pcWallpaperBrightness")
+                    if (prefs[synced] != level) prefs[stringPreferencesKey("wallpaperBrightness")] = level
+                    prefs[synced] = level
                     if (requestId != null) prefs[stringPreferencesKey("pcRefresh")] = requestId
                     clock?.forEach { (key, value) -> prefs[stringPreferencesKey(key)] = value }
                 }
@@ -256,7 +258,8 @@ class MainActivity : ComponentActivity() {
                 VM provides model,
                 Pref provides prefs,
                 Link provides bridge,
-                Theme provides if (prefs["light"] == "true") Light else Dark,
+                Theme provides AppTheme.from(prefs).palette,
+                Active provides active,
                 Motion provides (active && android.animation.ValueAnimator.areAnimatorsEnabled()),
             ) {
                 Home(active)
@@ -366,6 +369,7 @@ val Active = compositionLocalOf { false }
 val M = Modifier
 val pixel = FontFamily(Font(R.font.geistpixel))
 val body = FontFamily(Font(R.font.geist))
+val deckCut = FontFamily(Font(R.font.deck_cut))
 val mono = FontFamily(Font(R.font.geistmono))
 
 data class Palette(
@@ -379,6 +383,8 @@ data class Palette(
     val red: Color,
     val danger: Color,
     val green: Color,
+    val cut: Boolean = false,
+    val style: AppTheme = AppTheme.Dark,
 )
 
 val Dark =
@@ -408,10 +414,19 @@ val Light =
         Color(0xff2d6545),
     )
 val Theme = compositionLocalOf { Dark }
+internal val OriginalClockFonts = compositionLocalOf { false }
 val C: Palette
     @Composable get() = Theme.current
 
-fun Modifier.frame(fill: Color, line: Color, clipContent: Boolean = false) = drawWithCache {
+@Composable
+fun Modifier.frame(fill: Color, line: Color, clipContent: Boolean = false,
+                   folded: Boolean = false, index: Int = 0): Modifier = when {
+    C.modern -> themeFrame(C, fill, folded, index)
+    C.cut -> cutCard(fill, C.bg, folded)
+    else -> pixelFrame(fill, line, clipContent)
+}
+
+private fun Modifier.pixelFrame(fill: Color, line: Color, clipContent: Boolean) = drawWithCache {
     val a = 3.dp.toPx()
     val w = size.width
     val h = size.height
@@ -458,22 +473,34 @@ fun Txt(
     lines: Int = 1,
     tracking: Float = 0f,
 ) {
+    val display = C.cut && !OriginalClockFonts.current && lines == 1 && font != mono
+    val typeface = if (display) deckCut else if (C.modern && font == pixel) body else font
     BasicText(
         s,
         m,
-        style = TextStyle(color = color, fontSize = size.sp, fontFamily = font, letterSpacing = tracking.sp),
+        style = TextStyle(color = color, fontSize = size.sp, fontFamily = typeface, letterSpacing = tracking.sp),
         maxLines = lines,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
     )
 }
 
 @Composable
-fun Icon(name: String, size: Int = 22, color: Color = C.text) {
+fun Icon(name: String, size: Int = 22, color: Color = C.text, badge: Boolean = false) {
+    val symbol = LocalSymbols.current[name]
+    if (symbol != null) {
+        SymbolIcon(symbol, size, color, name.startsWith("Website · "))
+        return
+    }
+    val theme = AppTheme.from(Pref.current)
+    if (theme != AppTheme.Dark) {
+        ThemeIcon(theme, name, size, color, badge)
+        return
+    }
     Spacer(
         M.size(size.dp).drawWithCache {
             val p = Path()
             val scale = this.size.width / 12
-            (patterns[name] ?: patterns.getValue("grid")).forEachIndexed { i, v ->
+            (patterns[when (name) { "spotify" -> "music"; "tasks" -> "activity"; "screen-off" -> "monitor"; else -> name }] ?: patterns.getValue("grid")).forEachIndexed { i, v ->
                 if (v == '#')
                     p.addRect(Rect(Offset(i % 12 * scale, i / 12 * scale), Size(scale, scale)))
             }
@@ -493,12 +520,14 @@ fun Key(
     iconSize: Int = 22,
     click: () -> Unit,
 ) {
-    val ink = if (selected) C.red else C.text
+    val ink = if (selected && C.modern) Color.Black else if (selected) C.red else C.text
     Row(
         m.heightIn(min = 42.dp)
             .widthIn(min = 44.dp)
             .alpha(if (enabled) 1f else .43f)
-            .frame(C.panel, if (selected) C.red else C.edge)
+            .then(if (C.style == AppTheme.Aura || C.style == AppTheme.Glow)
+                M.clip(androidx.compose.foundation.shape.CircleShape).background(if (selected) C.pop else C.panel)
+            else M.frame(if (C.styled && selected) C.pop else C.panel, if (selected) C.red else C.edge))
             .clickable(enabled = enabled, onClick = click)
             .semantics { contentDescription = label }
             .padding(8.dp, 5.dp),
@@ -568,6 +597,7 @@ fun Slider(
     val current by rememberUpdatedState(commit)
     val color = if (enabled) C.red else C.edge
     val rest = C.edge
+    val surface = hardware
     val v = (drag ?: value).coerceIn(0f, 1f)
     Canvas(
         m.height(36.dp)
@@ -611,7 +641,7 @@ fun Slider(
             val start = Offset(0f, center.y)
             val thumb = Offset(x, center.y)
             val tint = trackColor
-            drawLine(Dark.line, start, Offset(size.width, center.y), 2.dp.toPx())
+            drawLine(surface.line, start, Offset(size.width, center.y), 2.dp.toPx())
             drawLine(if (enabled) tint else rest, start, thumb, 2.dp.toPx())
             drawCircle(if (enabled) tint else rest, 6.dp.toPx(), thumb)
             return@Canvas
@@ -620,9 +650,9 @@ fun Slider(
             val step = 4.64.dp.toPx()
             for (i in 0..(size.width / step).toInt()) {
                 val px = step * i
-                drawCircle(if (px < x) Dark.red else rest, 1.3.dp.toPx(), Offset(px, center.y))
+                drawCircle(if (px < x) surface.red else rest, 1.3.dp.toPx(), Offset(px, center.y))
             }
-            drawLine(Dark.red, Offset(x, center.y - 14.dp.toPx()), Offset(x, center.y + 14.dp.toPx()), 2.dp.toPx())
+            drawLine(surface.red, Offset(x, center.y - 14.dp.toPx()), Offset(x, center.y + 14.dp.toPx()), 2.dp.toPx())
             return@Canvas
         }
         for (i in 0..48) drawCircle(

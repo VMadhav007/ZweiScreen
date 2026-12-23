@@ -26,7 +26,8 @@ import kotlin.math.min
 @Composable
 internal fun TimeWidgetDigits(time: String, color: Color) {
     val resources = LocalContext.current.resources
-    val font = remember(resources) { resources.getFont(R.font.kubeon) }
+    val fontId = R.font.kubeon
+    val font = remember(resources, fontId) { resources.getFont(fontId) }
     androidx.compose.foundation.layout.Spacer(M.fillMaxSize().drawWithCache {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = font
@@ -49,7 +50,8 @@ internal fun TimeWidgetDigits(time: String, color: Color) {
 internal fun ClockArtwork(name: String, now: ZonedDateTime, time: String, detail: String,
                           selected: Color?, full: Boolean = false) {
     val resources = LocalContext.current.resources
-    val art = remember(resources) { FacePainter(resources) }
+    val cut = C.cut
+    val art = remember(resources, cut) { FacePainter(resources, cut) }
     val light = C == Light
     val text = C.text.toArgb()
     Canvas(M.fillMaxSize()) {
@@ -72,7 +74,7 @@ internal fun ClockArtwork(name: String, now: ZonedDateTime, time: String, detail
     }
 }
 
-private class FacePainter(private val resources: Resources) {
+private class FacePainter(private val resources: Resources, private val cut: Boolean) {
     private val fonts = mutableMapOf<Int, Typeface>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     fun label(c: Canvas, value: String, x: Int, y: Int, size: Int, font: Int, ink: Int,
@@ -95,7 +97,7 @@ private class FacePainter(private val resources: Resources) {
         fun tone(day: Int, night: Int) = (if (light) day else night) or 0xff000000.toInt()
         fun formatted(pattern: String) = date.format(DateTimeFormatter.ofPattern(pattern))
         val mono = R.font.geistmono
-        val accent = selected ?: tone(0x805006, 0xffc35a)
+        val accent = selected ?: if (cut) text else tone(0x805006, 0xffc35a)
         when (name) {
             "Seconds Ring" -> {
                 label(c, formatted("EEE d").uppercase(), 330, 59, 20, mono, text, CENTER, 350, 2f)

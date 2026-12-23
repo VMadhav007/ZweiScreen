@@ -117,13 +117,14 @@ fun Music(full: Boolean, expand: (Boolean) -> Unit) {
             }
         }
     val enabled = d.optBoolean("seek") && !vm.busy
+    val surface = hardware
     val time = preview ?: pos
     Box(M.fillMaxSize().padding(20.dp, 16.dp, 20.dp, 34.dp), Alignment.Center) {
         Column(
             M.widthIn(max = 580.dp)
                 .heightIn(max = 314.dp)
                 .fillMaxSize()
-                .frame(C.panel, C.line)
+                .frame(if (C.styled) Color.Transparent else C.panel, C.line)
                 .padding(10.dp),
             Arrangement.spacedBy(8.dp),
         ) {
@@ -131,7 +132,7 @@ fun Music(full: Boolean, expand: (Boolean) -> Unit) {
                 M.weight(1f)
                     .frame(C.panel, C.line)
                     .padding(3.dp)
-                    .frame(Color.Black, Dark.line)
+                    .frame(if (C.styled) C.panel else Color.Black, surface.line, folded = true)
             ) {
                 Texture()
                 Column(M.fillMaxSize().padding(12.dp, 6.dp), Arrangement.SpaceBetween) {
@@ -142,38 +143,38 @@ fun Music(full: Boolean, expand: (Boolean) -> Unit) {
                         Txt(
                             d.s("source").ifBlank { "PC playback" }.uppercase(),
                             11,
-                            Dark.muted,
+                            surface.muted,
                             mono,
                             M.weight(1f),
                         )
                         if (d.s("status") != "") {
                             Spacer(
                                 M.size(6.dp)
-                                    .background(if (playing) Dark.red else Dark.edge)
+                                    .background(if (playing) surface.red else surface.edge)
                             )
-                            Txt(d.s("status").uppercase(), 11, Dark.muted, mono)
+                            Txt(d.s("status").uppercase(), 11, surface.muted, mono)
                         }
                         Row(
                             M.height(34.dp)
-                                .frame(Color.Black, Dark.line)
+                                .frame(if (C.styled) C.panel else Color.Black, surface.line, folded = true)
                                 .clickable { expand(true) }
                                 .padding(horizontal = 9.dp),
                             Arrangement.spacedBy(6.dp),
                             Alignment.CenterVertically,
                         ) {
-                            Icon("music", 15, Dark.red)
-                            Txt("LYRICS", 11, Dark.red, mono)
+                            Icon("music", 15, surface.red)
+                            Txt("LYRICS", 11, surface.red, mono)
                         }
                     }
                     Row(M.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Column(M.weight(1f)) {
-                            Txt(title, 28, Dark.text, pixel)
-                            if (d.s("artist") != "") Txt(d.s("artist"), 14, Dark.muted)
-                            if (problem != "") Txt(problem, 12, Dark.red)
+                            Txt(title, 28, surface.text, pixel)
+                            if (d.s("artist") != "") Txt(d.s("artist"), 14, surface.muted)
+                            if (problem != "") Txt(problem, 12, surface.red)
                         }
                         Cover(d.s("art"), M.size(44.dp))
                     }
-                    CompositionLocalProvider(Theme provides Dark) {
+                    CompositionLocalProvider(Theme provides surface) {
                         Slider(
                             "Playback position",
                             time.toFloat() / length,
@@ -190,13 +191,13 @@ fun Music(full: Boolean, expand: (Boolean) -> Unit) {
                         Arrangement.SpaceBetween,
                         Alignment.CenterVertically,
                     ) {
-                        Txt(elapsed(time), 30, Dark.text, pixel)
-                        if (length > 1) Txt(elapsed(length), 11, Dark.muted, mono)
+                        Txt(elapsed(time), 30, surface.text, pixel)
+                        if (length > 1) Txt(elapsed(length), 11, surface.muted, mono)
                     }
                 }
             }
             Box(M.fillMaxWidth().height(7.dp).padding(horizontal = 16.dp)) {
-                Texture(R.drawable.grille, Dark.edge)
+                Texture(R.drawable.grille, surface.edge)
             }
             Row(M.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 listOf("Previous", if (playing) "Pause" else "Play", "Next")
@@ -235,7 +236,7 @@ fun Music(full: Boolean, expand: (Boolean) -> Unit) {
                         volume,
                         !vm.busy && (pc || d.optBoolean("adjustVolume")),
                         M.weight(1f),
-                        trackColor = Dark.text,
+                        trackColor = surface.text,
                     ) {
                         send(if (pc) "output-volume" else "volume", it.toString())
                     }

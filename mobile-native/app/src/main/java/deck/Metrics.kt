@@ -51,7 +51,7 @@ fun Metrics() {
             pager,
             M.fillMaxSize()
                 .padding(horizontal = 68.dp)
-                .background(if (C == Dark) Color(0x6b060a10) else Color(0xc2f5f4ef)),
+                .background(if (C.styled) Color.Transparent else if (C == Dark) Color(0x6b060a10) else Color(0xc2f5f4ef)),
         ) { page ->
             CompositionLocalProvider(
                 Active provides
@@ -172,6 +172,8 @@ private fun Dashboard() {
 @Composable
 private fun MetricCard(i: Int, value: Double, detail: String, samples: List<Double>,
                        compact: Boolean, modifier: Modifier) {
+    val ink = if (C.modern) C.tileInk() else C.text
+    val detailInk = if (C.modern) ink else C.muted
     val known = value.isFinite()
     val number = when {
         !known -> "—"
@@ -186,24 +188,24 @@ private fun MetricCard(i: Int, value: Double, detail: String, samples: List<Doub
     }
     Column(
         modifier.heightIn(min = if (compact) 94.dp else 126.dp)
-            .frame(C.panel, C.line).padding(if (compact) 8.dp else 12.dp),
+            .frame(if (C.modern) C.tile(i) else C.panel, C.line, folded = true, index = i).padding(if (compact) 8.dp else 12.dp),
         Arrangement.spacedBy(if (compact) 2.dp else 5.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(listOf("cpu", "layers", "server", "wifi")[i], if (compact) 18 else 24, C.red)
-            Txt(listOf("CPU LOAD", "GPU", "MEMORY", "DOWNLOAD")[i], 11, C.muted, pixel, tracking = .6f)
+            Icon(listOf("cpu", "layers", "server", "wifi")[i], if (compact) 18 else 24, if (C.modern) ink else C.red)
+            Txt(listOf("CPU LOAD", "GPU", "MEMORY", "DOWNLOAD")[i], 11, detailInk, pixel, tracking = .6f)
         }
         Row(M.fillMaxWidth().height(if (compact) 38.dp else 58.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Row(M.weight(1f), Arrangement.spacedBy(5.dp)) {
-                Txt(number, if (!known) 22 else if (compact) 31 else 40, C.text,
+                Txt(number, if (!known) 22 else if (compact) 31 else 40, ink,
                     if (known) pixel else mono, M.weight(1f, fill = false).alignByBaseline())
-                if (known) Txt(suffix, 11, C.muted, mono, M.alignByBaseline())
+                if (known) Txt(suffix, 11, detailInk, mono, M.alignByBaseline())
             }
             MetricPlot(samples, i, M.fillMaxWidth(.42f).fillMaxHeight())
         }
         if (detail.isNotEmpty() || !known)
-            Txt(detail.ifEmpty { "Awaiting reading" }, 13, C.muted, lines = 4)
+            Txt(detail.ifEmpty { "Awaiting reading" }, 13, detailInk, lines = 4)
     }
 }
 
@@ -212,6 +214,22 @@ private fun MetricPlot(samples: List<Double>, index: Int, modifier: Modifier) {
     val colors = C
     Canvas(modifier) {
         val peak = if (index == 3) max(1.0, samples.maxOrNull() ?: 1.0) else 100.0
+        if (colors.styled) {
+            val pastel = when (index) {
+                0 -> Color(0xffdeffb8)
+                1 -> Color(0xffffebba)
+                2 -> mint
+                else -> Color(0xffdbc5ff)
+            }
+            val step = size.width / 24
+            samples.takeLast(24).forEachIndexed { i, sample ->
+                val height = (sample / peak).toFloat().coerceIn(0f, 1f) * size.height
+                val x = (24 - min(24, samples.size) + i) * step
+                drawRect(pastel, Offset(x, size.height - height), Size(step, height))
+                drawRect(colors.text, Offset(x, size.height - height), Size(step, 1.5.dp.toPx()))
+            }
+            return@Canvas
+        }
         val unit = min(size.width / 110, size.height / 50)
         val origin = center - Offset(55 * unit, 25 * unit)
         repeat(24) { x ->
@@ -239,6 +257,7 @@ private fun Processes() {
     var sort by rememberSaveable { mutableStateOf("cpu") }
     var name by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var force by remember { mutableStateOf(false) }
     val ram = d.s("ramMetric") == "resident-minus-shared"
     val groups = remember(d, sort) { d.rows("groups").sortedByDescending { it.n(sort) } }
     fun stats(g: JSONObject): String {
@@ -280,7 +299,11 @@ private fun Processes() {
                                     }
                                     .padding(9.dp)
                             ) {
-                                Txt(g.s("name") + "  ×" + g.optJSONArray("members")?.length())
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Txt(g.s("name") + "  ×" + g.optJSONArray("members")?.length(), m = M.weight(1f))
+                                    if (g.rows("members").any { it.optBoolean("endable") })
+                                        Txt("End…", 12, C.danger)
+                                }
                                 Txt(stats(g), 11, C.muted, mono)
                                 Spacer(
                                     M.padding(top = 4.dp)
@@ -312,6 +335,7 @@ private fun Processes() {
                 "stop-circle",
                 enabled = eligible.isNotEmpty() && !vm.busy,
             ) {
+                force = false
                 confirm = eligible
             }
             members.forEach { g ->
@@ -320,21 +344,32 @@ private fun Processes() {
                         Txt(g.s("name"))
                         Txt("PID " + g.s("pid") + " · " + stats(g), 12, C.muted)
                     }
-                    Key("End", enabled = g.optBoolean("endable") && !vm.busy) {
-                        confirm = listOf(g)
-                    }
+                    if (g.optBoolean("endable")) {
+                        Key("End", enabled = !vm.busy) {
+                            force = false
+                            confirm = listOf(g)
+                        }
+                        Spacer(M.width(6.dp))
+                        Key("Force kill", enabled = !vm.busy) {
+                            force = true
+                            confirm = listOf(g)
+                        }
+                    } else Txt("Protected", 12, C.muted)
                 }
             }
         }
         if (confirm.isNotEmpty())
-            Sheet("End ${confirm.size} in $name?", { confirm = emptyList() }) {
+            Sheet(if (force) "Force kill $name?" else "End ${confirm.size} in $name?", { confirm = emptyList() }) {
+                if (confirm.size == 1) Txt("PID " + confirm.first().s("pid"))
+                if (force) Txt("Stops immediately without saving.", 14, C.danger)
                 Txt("Unsaved work may be lost.", 14, C.danger)
-                Key("End", "stop-circle", true, !vm.busy) {
+                Key(if (force) "Force kill" else "End", "stop-circle", true, !vm.busy) {
                     val targets = confirm.map { "target" to (it.s("pid") + ":" + it.s("start")) }
                     confirm = emptyList()
-                    vm.send(b, "/processes/end", listOf("group" to name) + targets) {
+                    val endpoint = if (force) "/processes/kill" else "/processes/end"
+                    vm.send(b, endpoint, listOf("group" to name) + targets) {
                         vm.feedback =
-                            "End signal sent to ${it.optInt("sent")}. Skipped ${it.optInt("skipped")}."
+                            "Signal sent to ${it.optInt("sent")}. Skipped ${it.optInt("skipped")}."
                     }
                 }
             }

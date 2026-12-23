@@ -82,7 +82,7 @@ class Processes:
             self.previous, self.sampled = current, now
             return self.cached
 
-    def end(self, group, targets):
+    def end(self, group, targets, *, force=False):
         keys = set()
         for target in targets:
             pid, start = map(int, target.split(":"))
@@ -103,10 +103,13 @@ class Processes:
                     fields = tail.split()
                     if (int(fields[19]) == start and can_end(path, fields[0])
                             and executable_name(path, name.partition("(")[2]) == group):
-                        signal.pidfd_send_signal(fd, signal.SIGTERM)
+                        signal.pidfd_send_signal(fd, signal.SIGKILL if force else signal.SIGTERM)
                         sent += 1
                 finally:
                     os.close(fd)
             except (OSError, AttributeError):
                 continue
+        if sent:
+            with self.lock:
+                self.sampled = 0
         return {"sent": sent, "skipped": len(keys) - sent}

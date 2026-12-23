@@ -126,9 +126,15 @@ class Panel(BaseHTTPRequestHandler):
                 return self.respond(503, {"error": "Cannot read deck layout."})
         if self.path in ("/connection", "/connection?radios=1"):
             shortcuts = []
-            for label, command in shortcuts_for_pc().items():
+            try:
+                registered, overrides = custom_apps.registry()
+            except (OSError, ValueError):
+                registered, overrides = {}, {}
+            for label, command in {**custom_apps.commands(registered), **apps}.items():
                 shortcut = {
                     "label": label,
+                    "website": custom_apps.website(registered.get(label, "")),
+                    "icon": overrides.get(label) or custom_apps.default_icon(registered.get(label, "")),
                     "available": bool(command) or desktop_radios.available(label),
                     "picker": desktop_devices.picker(label),
                     "settingsAvailable": bool(radio_settings.get(label)),
@@ -183,7 +189,7 @@ class Panel(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_client():
             return self.respond(403, {"error": "ZweiScreen authentication required."})
-        if self.path not in ("/clock-color", "/wallpaper", "/launch", "/media", "/monitor", "/mouse", "/processes/end", "/devices"):
+        if self.path not in ("/clock-color", "/wallpaper", "/launch", "/media", "/monitor", "/mouse", "/processes/end", "/processes/kill", "/devices"):
             return self.respond(404, {"error": "Unknown endpoint."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -242,9 +248,13 @@ class Panel(BaseHTTPRequestHandler):
                 return self.respond(409, {"error": str(error)})
             except MonitorError as error:
                 return self.respond(503, {"error": str(error)})
-        if self.path == "/processes/end":
+        if self.path in ("/processes/end", "/processes/kill"):
             try:
-                result = self.server.processes.end(fields.get("group", [""])[0], fields.get("target", []))
+                targets = fields.get("target", [])
+                force = self.path == "/processes/kill"
+                if force and len(targets) != 1:
+                    raise ValueError
+                result = self.server.processes.end(fields.get("group", [""])[0], targets, force=force)
             except ValueError:
                 return self.respond(400, {"error": "Invalid process selection."})
             return self.respond(200, result)
@@ -282,6 +292,10 @@ class Panel(BaseHTTPRequestHandler):
         try:
             if callable(command):
                 message = command() or f"Launch requested for {label}."
+            elif label == "Files" and sys.platform == "linux":
+                # Confirm handoff to the desktop directory handler before reporting success.
+                subprocess.run(command, stdin=subprocess.DEVNULL, check=True, timeout=6)
+                message = "Opened the default file manager."
             elif label == "Screen Off":
                 subprocess.run(command, stdin=subprocess.DEVNULL, check=True, timeout=5)
                 message = "Screen blanking requested. Press Shift on the PC to wake it."

@@ -56,21 +56,27 @@ def require(condition):
         raise ValueError("Invalid layout. Check page names, widget sizes and overlaps.")
 
 
+NAV_ICONS = json.loads((Path(__file__).parent / "mobile-native/app/src/main/assets/navigation.json").read_text())
+
+
+def validate_crops(crops):
+    require(type(crops) is dict)
+    for key, crop in crops.items():
+        require(type(key) is str and re.fullmatch("[0-9a-f]{64}", key))
+        require(type(crop) is dict and type(crop.get("revision")) is str and
+                re.fullmatch("[0-9a-f]{32}", crop["revision"]))
+        if crop.get("reset") is True:
+            require(set(crop) == {"revision", "reset"})
+        else:
+            require(set(crop) == {"x", "y", "zoom", "revision"})
+            require(all(type(crop[k]) in (int, float) and 0 <= crop[k] <= 1 for k in ("x", "y")))
+            require(type(crop["zoom"]) in (int, float) and 1 <= crop["zoom"] <= 5)
+
+
 def validate(data, shortcuts):
     require(type(data) is dict and set(data) - {"wallpaperBrightness", "mediaCrops"} in ({"version", "pages"}, {"version", "pages", "clock"}) and type(data["version"]) is int and data["version"] == 1)
     if "mediaCrops" in data:
-        crops = data["mediaCrops"]
-        require(type(crops) is dict)
-        for key, crop in crops.items():
-            require(type(key) is str and re.fullmatch("[0-9a-f]{64}", key))
-            require(type(crop) is dict and type(crop.get("revision")) is str and
-                    re.fullmatch("[0-9a-f]{32}", crop["revision"]))
-            if crop.get("reset") is True:
-                require(set(crop) == {"revision", "reset"})
-            else:
-                require(set(crop) == {"x", "y", "zoom", "revision"})
-                require(all(type(crop[k]) in (int, float) and 0 <= crop[k] <= 1 for k in ("x", "y")))
-                require(type(crop["zoom"]) in (int, float) and 1 <= crop["zoom"] <= 5)
+        validate_crops(data["mediaCrops"])
     if "wallpaperBrightness" in data:
         value = data["wallpaperBrightness"]
         require(type(value) is int and 0 <= value <= 100)
@@ -81,15 +87,20 @@ def validate(data, shortcuts):
         require(type(clock["color"]) is str and RGB.fullmatch(clock["color"]))
         if "face" in clock:
             require(clock["face"] in FACES)
-            require(type(clock["brightness"]) is int and 25 <= clock["brightness"] <= 100)
+            require(type(clock["brightness"]) is int and 0 <= clock["brightness"] <= 100)
             require(type(clock["military"]) is bool and type(clock["seconds"]) is bool)
     pages = data["pages"]
     require(type(pages) is list and 1 <= len(pages) <= 16)
+    permitted = set(shortcuts).union(WIDGETS, {""})
     native = set()
     visible = 0
+    ids = set()
     for page in pages:
         require(type(page) is dict)
         fields = {"type", "name", "visible", "tiles"}
+        if "navIcon" in page:
+            fields.add("navIcon")
+            require(type(page["navIcon"]) is str and page["navIcon"] in NAV_ICONS)
         if "dock" in page:
             fields.add("dock")
             slots = page["dock"]
@@ -106,10 +117,25 @@ def validate(data, shortcuts):
             native.add(kind)
         occupied = []
         for tile in tiles:
-            require(type(tile) is dict and set(tile) - {"rotation"} == {"x", "y", "w", "h", "action", "label", "color"})
+            require(type(tile) is dict and set(tile) - {"rotation", "widgetId", "crops", "radius", "border", "borderColor", "musicFace"} == {"x", "y", "w", "h", "action", "label", "color"})
+            if "musicFace" in tile:
+                require(tile["action"] in ("Open Music", "Now playing") and
+                        tile["musicFace"] in ("cover", "case", "vinyl"))
+            if "widgetId" in tile:
+                key = tile["widgetId"]
+                require(type(key) is str and re.fullmatch(r"(?:[0-9a-f]{32}|legacy_[0-9]{1,2}_[0-9]{1,2})", key) and key not in ids)
+                ids.add(key)
+            if "crops" in tile:
+                require(tile["action"] == "Media" and "widgetId" in tile)
+                validate_crops(tile["crops"])
+            for key, maximum in (("radius", 50), ("border", 12)):
+                if key in tile:
+                    require(type(tile[key]) in (int, float) and 0 <= tile[key] <= maximum)
+            if "borderColor" in tile:
+                require(type(tile["borderColor"]) is str and RGB.fullmatch(tile["borderColor"]))
             rotation = tile.get("rotation", 0)
             require(type(rotation) is int and rotation in (0, 90, 180, 270))
-            require(tile["action"] in [""] + WIDGETS + list(shortcuts))
+            require(type(tile["action"]) is str and tile["action"] in permitted)
             require(type(tile["label"]) is str and tile["label"].isprintable() and len(tile["label"]) <= 24)
             require(type(tile["color"]) is str and (RGB.fullmatch(tile["color"]) or
                     tile["color"] in ["Dock", "Mint", "Blue", "Coral", "Gold"]))

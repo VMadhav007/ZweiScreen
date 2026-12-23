@@ -18,7 +18,6 @@ import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
-import org.json.JSONObject
 
 internal fun musicSwipe(dx: Float, threshold: Float): String? = when {
     dx >= threshold -> "Previous"
@@ -28,8 +27,9 @@ internal fun musicSwipe(dx: Float, threshold: Float): String? = when {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AlbumTile(data: JSONObject, accent: Color, label: String, launch: Boolean,
+internal fun AlbumTile(reading: Reading, face: String, accent: Color, label: String, launch: Boolean,
                        busy: Boolean, command: (String) -> Unit) {
+    val data = reading.data
     val playing = data.s("status") == "Playing"
     val title = data.s("title").ifBlank { label.ifBlank { "Music" } }
     val toggle = if (playing) "Pause" else "Play"
@@ -112,9 +112,11 @@ internal fun AlbumTile(data: JSONObject, accent: Color, label: String, launch: B
         }
         Box(M.fillMaxSize().graphicsLayer { translationX = offset * size.width }
             .background(Color.Black), Alignment.Center) {
-            Texture()
-            Icon("music", 32, accent)
-            key(art) { Cover(art, M.fillMaxSize()) }
+            when (face) {
+                "case" -> JewelCase(art, accent, offset)
+                "vinyl" -> Vinyl(reading, title, accent, offset)
+                else -> AlbumArt(art, accent)
+            }
         }
     }
 }

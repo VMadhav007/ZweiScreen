@@ -103,9 +103,9 @@ class LayoutTests(unittest.TestCase):
         item = data["pages"][0]["tiles"][0]
         item.update(action="Now playing", color="#C03a6F")
         for face in layout.FACES:
-            data["clock"] = dict(face=face, color="#1aacff", brightness=25, military=True, seconds=False)
+            data["clock"] = dict(face=face, color="#1aacff", brightness=0, military=True, seconds=False)
             layout.validate(data, {})
-        for change in [dict(brightness=24), dict(brightness=101), dict(brightness=True),
+        for change in [dict(brightness=-1), dict(brightness=101), dict(brightness=True),
                        dict(face="unknown"), dict(seconds=1), dict(military="yes"),
                        dict(color="red"), dict(color="#ffffff00"), dict(invalid=True)]:
             with self.assertRaises(ValueError):

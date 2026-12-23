@@ -84,17 +84,19 @@ class Editor(BaseHTTPRequestHandler):
                     if self.path == "/applications":
                         return self.reply(200, custom_apps.update(data, apps))
                     choices = {**apps, **custom_apps.read()}
-                    layout.validate(data, choices)
-                    if self.headers.get("X-Validate") != "1":
+                    if self.headers.get("X-Validate") == "1":
+                        layout.validate(data, choices)
+                    else:
                         layout.save(data, choices)
                     return self.reply(200, data)
                 if self.path == "/applications":
                     return self.reply(200, custom_apps.installed())
                 if self.path == "/refresh":
                     return self.reply(405, "POST required")
-                added = custom_apps.read()
-                return self.reply(200, dict(layout=layout.read({**apps, **added}), defaults=layout.DEFAULT,
-                                            added=added, clockColorOnly=True, dockActions=layout.DOCK_ACTIONS,
+                added, shortcut_icons = custom_apps.registry()
+                return self.reply(200, dict(layout=layout.read({**apps, **added}), defaults=layout.DEFAULT, navIcons=layout.NAV_ICONS,
+                                            added=added, shortcutIcons=shortcut_icons, siteIcons=custom_apps.SITE_ICONS,
+                                            clockColorOnly=True, dockActions=layout.DOCK_ACTIONS,
                                             dockShortcuts=list(apps),
                                             faces=layout.FACES, widgets=layout.WIDGETS, groups=layout.GROUPS, shortcuts=[k for k,v in apps.items() if v or k in radio_settings]))
         except (ValueError, RecursionError) as error:

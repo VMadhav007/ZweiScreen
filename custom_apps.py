@@ -1,14 +1,30 @@
 """PC-owned application shortcuts. USB clients can only select registered labels."""
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 import deck_layout
 
 FILE = Path.home() / ".zweiscreen" / "applications.json"
+
+
+SITE_ICONS = json.loads(Path(__file__).with_name("website_icons.json").read_text("utf-8"))
+
+
+def default_icon(target):
+    if not website(target):
+        return ""
+    host = urlsplit(target).hostname.rstrip(".")
+    while "." in host:
+        if host in SITE_ICONS:
+            return SITE_ICONS[host]
+        host = host.split(".", 1)[1]
+    return ""
 
 
 def installed():
@@ -31,15 +47,49 @@ def installed():
     return entries
 
 
-def read():
-    try:
-        data = json.loads(FILE.read_text("utf-8"))
-    except FileNotFoundError:
-        return {}
-    if not isinstance(data, dict) or not all(isinstance(k, str) and isinstance(v, str)
-                                             for k, v in data.items()):
+@lru_cache(maxsize=2)
+def _registered(path, inode, modified, size):
+    data = json.loads(path.read_text("utf-8"))
+    if not isinstance(data, dict):
         raise ValueError("Invalid applications file.")
-    return data
+    targets, icons = {}, {}
+    for name, item in data.items():
+        # Legacy entries store just a path or URL. Only overrides need a record.
+        if isinstance(item, dict):
+            icon = item.get("icon")
+            if isinstance(icon, str) and icon in deck_layout.NAV_ICONS:
+                icons[name] = icon
+            item = item.get("target")
+        if not isinstance(item, str):
+            raise ValueError("Invalid application target.")
+        targets[name] = item
+    return targets, icons
+
+
+def registry():
+    # Polling clients share the parsed registry. Updates modify a private copy.
+    try:
+        stat = FILE.stat()
+        targets, icons = _registered(FILE, stat.st_ino, stat.st_mtime_ns, stat.st_size)
+        return targets.copy(), icons.copy()
+    except FileNotFoundError:
+        return {}, {}
+
+
+def read():
+    return registry()[0]
+
+
+def website(target):
+    if not target.lower().startswith(("https://", "http://")):
+        return False
+    if len(target) > 4096 or not target.isprintable() or "\\" in target or any(c.isspace() for c in target):
+        return False
+    try:
+        parsed = urlsplit(target)
+        return bool(parsed.hostname and parsed.username is None and parsed.port != 0)
+    except ValueError:
+        return False
 
 
 def valid_target(path):
@@ -56,8 +106,14 @@ def update(data, builtins):
     if not isinstance(data, dict) or not isinstance(data.get("name"), str):
         raise ValueError("Enter an application name.")
     name = data["name"].strip()
-    saved = read()
-    if data.get("op") == "remove":
+    saved, icons = registry()
+    icon = data.get("icon", "")
+    if not isinstance(icon, str) or (icon and icon not in deck_layout.NAV_ICONS):
+        raise ValueError("Choose an icon from the collection.")
+    if data.get("op") == "icon":
+        if name not in saved:
+            raise ValueError("Shortcut no longer registered.")
+    elif data.get("op") == "remove":
         if name not in saved:
             raise ValueError("Application no longer registered.")
         deck = deck_layout.read({**builtins, **saved})
@@ -73,17 +129,38 @@ def update(data, builtins):
         target = data.get("target")
         if not isinstance(target, str) or not target.strip() or "\0" in target:
             raise ValueError("Select an app or enter its executable path.")
-        path = Path(target.strip()).expanduser()
-        if not valid_target(path):
-            raise ValueError("Choose an installed app or a valid absolute executable path without arguments.")
-        saved[name] = str(path)
+        target = target.strip()
+        if data.get("kind") == "website":
+            if not website(target):
+                raise ValueError("Enter an HTTP or HTTPS website address without spaces or login details.")
+            saved[name] = target
+        else:
+            path = Path(target).expanduser()
+            if not valid_target(path):
+                raise ValueError("Choose an installed app or a valid absolute executable path without arguments.")
+            saved[name] = str(path)
     else:
         raise ValueError("Unknown application operation.")
-    deck_layout.write_json(FILE, saved)
+    if icon:
+        icons[name] = icon
+    else:
+        icons.pop(name, None)
+    deck_layout.write_json(FILE, {
+        key: {"target": target, "icon": icons[key]} if key in icons else target
+        for key, target in saved.items()
+    })
     return saved
 
 
 def launch(target):
+    if website(target):
+        if sys.platform == "win32":
+            os.startfile(target)
+        else:
+            opener = ["open"] if sys.platform == "darwin" else (
+                ["gio", "open"] if shutil.which("gio") else ["xdg-open"])
+            subprocess.run([*opener, target], check=True, timeout=6, stdin=subprocess.DEVNULL)
+        return
     path = Path(target)
     if not valid_target(path):
         raise OSError("Application moved or no longer installed.")
@@ -94,10 +171,11 @@ def launch(target):
         subprocess.Popen(args, stdin=subprocess.DEVNULL, start_new_session=True)
 
 
-def commands():
-    try:
-        saved = read()
-    except (OSError, ValueError):
-        return {}
-    return {name: (lambda target=target: launch(target)) if valid_target(Path(target)) else None
+def commands(saved=None):
+    if saved is None:
+        try:
+            saved = read()
+        except (OSError, ValueError):
+            return {}
+    return {name: (lambda target=target: launch(target)) if website(target) or valid_target(Path(target)) else None
             for name, target in saved.items()}

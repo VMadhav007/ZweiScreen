@@ -28,7 +28,7 @@
 <label for="wallLevel" class="line">Brightness <output id="wallPercent"></output></label>
 <input type="range" min="0" max="100" id="wallLevel">
 </div>
-<button aria-label="Desktop apps" title="Desktop apps" id="manageApps" data-icon="apps">Desktop apps</button>
+<button aria-label="Apps and websites" title="Apps and websites" id="manageApps" data-icon="apps">Apps &amp; websites</button>
 </div>
 <div class="files">
 <button aria-label="Import" title="Import" id="importFile" data-icon="upload">Import</button><input id="file" hidden type="file" accept=".json">
@@ -56,6 +56,18 @@
 <div id="inspector" hidden><div class="line"><h2>Widget settings</h2><button id="deselect" data-icon="close" aria-label="Deselect widget"></button></div>
 <strong id="action"></strong><button id="fillFrame" class="primary" hidden>Choose widget</button>
 <label id="presetRow" hidden>Monitor preset<select id="preset"></select></label>
+<label id="musicFaceRow" hidden>Music face
+<select id="musicFace"><option value="cover">Album cover</option><option value="case">Jewel case</option><option value="vinyl">Vinyl</option></select>
+</label>
+<section id="frameControls" hidden>
+<div class="line"><strong>Widget frame</strong><button id="frameReset" data-icon="reset" aria-label="Reset widget frame" title="Use theme defaults"></button></div>
+<label class="line" for="radius">Roundness <output id="roundValue"></output></label>
+<input id="radius" type="range" min="0" max="100">
+<label class="line" for="border">Border width <output id="borderValue"></output></label>
+<input id="border" type="range" min="0" max="100">
+<label for="borderColor">Border color</label>
+<div class="picker"><input type="color" id="borderColor"><input id="borderHex" aria-label="Border hex" maxlength="7" spellcheck="false"></div>
+</section>
 <button id="adjustCrop" hidden>Adjust crop</button>
 <button id="manageMedia" hidden data-icon="Media">Manage media</button>
 <label>Widget label<input id="label" maxlength="24"></label>
@@ -80,13 +92,19 @@
 <div class="picker"><input type="color" id="clockColor"><input id="clockHex" aria-label="Clock hex" maxlength="7" spellcheck="false"></div>
 <div id="clockSwatches" class="swatches" role="group" aria-label="Clock colors"></div>
 <label for="brightness" class="line">Brightness <output id="percent"></output></label>
-<input type="range" id="brightness" min="25" max="100">
+<input type="range" id="brightness" min="0" max="100">
 <label class="switch">24-hour time<input type="checkbox" id="military"></label>
 <label class="switch">Show seconds<input type="checkbox" id="seconds"></label>
 <small id="clockSource"></small><button id="usePreview">Use this preview</button><hr>
 </section>
 <div class="line"><h2>Page settings</h2><span data-icon="sliders"></span></div>
 <label>Navigation label<input id="name" maxlength="12"></label>
+<details id="navChoices"><summary>Navigation icon <span id="navSample"></span></summary>
+<select id="symbolGroup" aria-label="Icon collection">
+<option value="">All icons</option><option value="sites">Website logos (26)</option><option value="stars">Stars (100)</option>
+<option value="shapes">Shapes (60)</option><option value="approx">Reconstructed shapes (11)</option>
+<option value="original">Original (36)</option></select>
+<div id="navIcons" class="symbolGrid" role="group" aria-label="Navigation icon"></div></details>
 <label class="switch">Show on phone<input type="checkbox" role="switch" id="visible"></label>
 <hr>
 <div class="line"><strong>Page order</strong><small id="position"></small></div>
@@ -98,10 +116,10 @@
 <div id="notice" role="alert" hidden></div>
 <dialog id="cropDialog" aria-labelledby="cropTitle">
 <div class="line"><h2 id="cropTitle">Adjust media crop</h2><button id="cropCancel">Cancel</button></div>
-<p>Drag to position the media. This crop follows the file across widgets and the Media page.</p>
+<p>Drag to position the media. This crop applies only to this file in this widget.</p>
 <div id="cropFrame"></div>
 <label for="cropZoom" class="line">Zoom <output id="cropAmount"></output></label>
-<input type="range" id="cropZoom" min="1" max="5" step=".01">
+<input type="range" id="cropZoom" min="0" max="100">
 <div class="line"><button id="cropReset">Reset</button><button class="primary" id="cropApply">Apply crop</button></div>
 </dialog>
 <dialog id="pick" aria-label="Add widget"></dialog>
@@ -123,15 +141,26 @@
 <div id="artStatus" role="status"></div>
 </dialog>
 <dialog id="applications" aria-labelledby="appTitle">
-<div class="line"><h2 id="appTitle">Desktop applications</h2><button id="closeApps" aria-label="Close" data-icon="close"></button></div>
-<p>Added apps appear in the phone Dock immediately. Drag them from Desktop shortcuts onto a grid to use them there.</p>
+<div class="line"><h2 id="appTitle">Apps &amp; websites</h2><button id="closeApps" aria-label="Close" data-icon="close"></button></div>
+<p>Shortcuts open on your computer. They appear in the default Dock automatically. For a custom Dock or grid, add the shortcut to your layout and save.</p>
 <form id="appForm">
+<label>Shortcut type<select id="appKind"><option value="app">Application</option><option value="website">Website</option></select></label>
+<div id="appFields">
 <label>Find an installed app<input type="search" id="appSearch" placeholder="Search this PC" autocomplete="off"></label>
 <div id="appList"></div>
 <label>Application path<input id="appPath" required placeholder="Or paste an absolute executable path" autocomplete="off"></label>
+</div>
+<label id="websiteField" hidden>Website address<input type="url" id="websiteUrl" maxlength="4096" placeholder="https://example.com" autocomplete="off" disabled required></label>
 <label>Shortcut name<input id="appName" required maxlength="32" placeholder="Name shown on the phone"></label>
-<div class="line"><small>No command-line arguments</small><button class="primary" id="register">Add shortcut</button></div>
+<button type="button" id="chooseIcon"><span id="shortcutSample"></span>Shortcut icon <span id="shortcutValue">Automatic</span></button>
+<div class="line"><small id="targetHint">No command-line arguments</small><button class="primary" id="register">Add shortcut</button></div>
 </form>
 <div id="appStatus" role="status"></div>
 <div id="registered"></div>
+</dialog>
+<dialog id="shortcutPicker" aria-labelledby="pickerTitle">
+<div class="line"><h2 id="pickerTitle">Shortcut icon</h2><button id="cancelIcon" aria-label="Close icon picker" data-icon="close"></button></div>
+<select id="shortcutGroup" aria-label="Shortcut icon collection"></select>
+<div id="shortcutIcons" class="symbolGrid" role="group" aria-label="Shortcut icons"></div>
+<div class="line"><span id="pickedIcon" role="status"></span><button class="primary" id="applyIcon">Use icon</button></div>
 </dialog></body></html>

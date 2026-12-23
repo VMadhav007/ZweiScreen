@@ -1,5 +1,18 @@
 package deck
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -21,9 +34,50 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 data class DeckPage(val kind: Int, val name: String, val tiles: List<DeckTile>,
-                    val dock: List<String>? = null)
+                    val dock: List<String>? = null, val navIcon: String = "")
 data class DeckTile(val x: Float, val y: Float, val w: Float, val h: Float,
-                    val action: String, val label: String, val color: String, val rotation: Int = 0)
+                    val action: String, val label: String, val color: String, val rotation: Int = 0,
+                    val widgetId: String = "", val crops: String = "{}",
+                    val radius: Float = -1f, val border: Float = 0f, val borderColor: String = "#FFFFFF",
+                    val musicFace: String = "cover")
+
+// A square cell span need not be square in pixels. Ease it into an inscribed
+// circle as the corners round, without changing its saved grid footprint.
+internal fun frameSize(width: Float, height: Float, square: Boolean, radius: Float): Size {
+    if (!square || radius <= 0f) return Size(width, height)
+    val short = minOf(width, height)
+    val remaining = 1f - radius / 50f
+    return Size(short + (width - short) * remaining, short + (height - short) * remaining)
+}
+
+internal fun frameCorner(size: Size, radius: Float) =
+    CornerRadius(size.minDimension * radius / 100f)
+
+// Mask the finished tile once. Stacking clips on the artwork and its border
+// can expose the black backing along the antialiased edge.
+private fun Modifier.widgetFrame(radius: Float, width: Float, edge: Color, fill: Color): Modifier {
+    if (radius <= 0f) return clipToBounds().background(fill)
+        .then(if (width > 0) M.border(width.dp, edge) else M)
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithCache {
+            val rect = Rect(Offset.Zero, size)
+            val outline = Path().apply {
+                addRoundRect(RoundRect(rect, frameCorner(size, radius)))
+            }
+            val outside = Path().apply {
+                fillType = PathFillType.EvenOdd
+                addRect(rect)
+                addPath(outline)
+            }
+            val stroke = Stroke(width.dp.toPx() * 2f)
+            onDrawWithContent {
+                if (fill != Color.Transparent) drawRect(fill)
+                drawContent()
+                if (width > 0f) drawPath(outline, edge, style = stroke)
+                drawPath(outside, Color.Black, blendMode = BlendMode.Clear)
+            }
+        }
+}
 
 // Coordinates are in cells, with two decimal places for free placement.
 private fun JSONObject.coordinate(key: String): Float {
@@ -34,12 +88,17 @@ private fun JSONObject.coordinate(key: String): Float {
 
 fun parseLayout(data: JSONObject): List<DeckPage> {
     require(data.getInt("version") == 1)
-    return data.rows("pages").filter { it.getBoolean("visible") }.map { page ->
+    return data.rows("pages").mapIndexedNotNull { pageIndex, page ->
+        if (!page.getBoolean("visible")) return@mapIndexedNotNull null
         val kind = (nativePages + "Grid").indexOf(page.getString("type"))
         require(kind >= 0)
-        val tiles = page.rows("tiles").map {
+        val tiles = page.rows("tiles").mapIndexed { tileIndex, it ->
             val tile = DeckTile(it.coordinate("x"), it.coordinate("y"), it.coordinate("w"), it.coordinate("h"),
-                it.getString("action"), it.getString("label"), it.getString("color"), if (it.has("rotation")) it.get("rotation") as Int else 0)
+                it.getString("action"), it.getString("label"), it.getString("color"), if (it.has("rotation")) it.get("rotation") as Int else 0,
+                it.optString("widgetId", "legacy_${pageIndex}_$tileIndex"),
+                it.optJSONObject("crops")?.toString() ?: "{}",
+                it.optDouble("radius", -1.0).toFloat().coerceIn(-1f, 50f), it.optDouble("border", 0.0).toFloat().coerceIn(0f, 12f),
+                it.optString("borderColor", "#FFFFFF"), it.optString("musicFace", "cover"))
             require(tile.rotation in listOf(0, 90, 180, 270))
             require(tile.w >= .5f && tile.h >= .5f && tile.x + tile.w <= 8f && tile.y + tile.h <= 4f)
             tile
@@ -49,7 +108,7 @@ fun parseLayout(data: JSONObject): List<DeckPage> {
             require(kind == 0 && slots.length() in 1..256)
             List(slots.length()) { slots.getString(it) }
         }
-        DeckPage(kind, page.getString("name"), tiles.filter { it.action.isNotEmpty() }, dock)
+        DeckPage(kind, page.getString("name"), tiles.filter { it.action.isNotEmpty() }, dock, page.optString("navIcon"))
     }.also { require(it.size in 1..8) }
 }
 
@@ -85,12 +144,21 @@ private fun Modifier.rotateContent(degrees: Int) = layout { measurable, bounds -
 }
 
 @Composable
-fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
+fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTile) -> Unit) {
     val vm = VM.current
     val bridge = Link.current
     val metrics = feed("/metrics", 2000, tiles.any { it.action in listOf("CPU", "RAM") }).data
-    val media = feed("/media", 1500, tiles.any { it.action in transport || it.action == "Now playing" || it.action == "Open Music" }).data
+    val reading = feed("/media", 1500, tiles.any { it.action in transport || it.action == "Now playing" || it.action == "Open Music" })
+    val media = reading.data
     val monitor = feed("/monitor", 3500, !vm.busy && tiles.any { presetIndex(it.action) >= 0 })
+    val palette = C
+    val needsRadios = tiles.any { palette.radioTile(it.action) }
+    val custom = tiles.any { it.action !in shortcuts && it.action !in transport &&
+        it.action !in readOnly && it.action !in listOf("Media", "Now playing", "Media library") &&
+        shortcutKind(it.action) < 0 && presetIndex(it.action) < 0 }
+    val radios = feed(if (needsRadios) "/connection?radios=1" else "/connection",
+        if (needsRadios) 2500 else 3500, needsRadios || custom)
+        .data.rows("shortcuts").associateBy { it.s("label") }
     val active = Active.current
     val now by produceState(ZonedDateTime.now(), active, tiles) {
         while (active && tiles.any { it.action == "Time" || it.action == "Date" }) {
@@ -104,7 +172,7 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
         val cellW = maxWidth / (if (portrait) 4 else 8)
         val cellH = maxHeight / (if (portrait) 8 else 4)
         if (tiles.isEmpty()) Txt("Add widgets in the PC editor", m = M.align(Alignment.Center))
-        for (source in tiles) key(source.x, source.y, source.action) {
+        for ((index, source) in tiles.withIndex()) key(source.x, source.y, source.action) {
             val tile = if (portrait) source.copy(x = source.y, y = source.x, w = source.h, h = source.w)
                 else source
             val sideways = tile.rotation % 180 != 0
@@ -120,6 +188,7 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
                 else -> ""
             }
             val preset = presetIndex(action)
+            val radioOn = C.radioTile(action) && radios[action]?.optBoolean("enabled") == true
             val chosen = preset >= 0 && monitor.data.s("mode") == monitorModes[preset]
             val control = transport.indexOf(action)
             val enabled = when {
@@ -129,13 +198,18 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
             }
             val customInk = hexInk(tile.color)
             val ink = when {
-                !enabled -> Dark.edge
+                !enabled -> hardware.edge
+                radioOn -> C.pop
                 customInk != null -> customInk
-                chosen -> Dark.red
+                chosen && C.modern -> C.tileInk(true)
+                chosen -> hardware.red
                 tile.color == "Blue" -> Color(0xff78acff)
                 tile.color == "Gold" -> Color(0xffffc665)
                 tile.color == "Coral" -> Color(0xffff8276)
                 tile.color == "Mint" -> Color(0xff56d6ad)
+                C.modern -> C.tileInk()
+                C.cut && action == "Spotify" -> Color(0xff008f48)
+                C.cut -> C.text
                 action == "Spotify" -> Color(0xff1ed760)
                 action == "Crunchyroll" -> Color(0xffff782b)
                 (tile.x.toInt() + tile.y.toInt()) % 2 == 0 -> Dark.red
@@ -153,22 +227,45 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
                 "Open Media" -> "play"
                 "Media library" -> "folder"
                 "Open Monitor" -> "monitor"
-                else -> monitorSymbols.getOrNull(preset) ?: shortcuts[action] ?: "grid"
+                else -> radios[action]?.s("icon").orEmpty().ifBlank {
+                    if (radios[action]?.optBoolean("website") == true) "globe"
+                    else monitorSymbols.getOrNull(preset) ?: shortcuts[action] ?: "grid"
+                }
             }
-            val bounds = M.offset(cellW * tile.x, cellH * tile.y)
-                .size(cellW * tile.w, cellH * tile.h).padding(2.dp)
-                .then(if (action == "Time") M.clipToBounds() else M.frame(Color.Black, C.line, clipContent = true))
+            val mediaTile = action == "Now playing" || action == "Open Music" || action == "Media"
+            val fill = when {
+                !C.styled || mediaTile -> Color.Black
+                radioOn -> radioFill
+                C.modern -> C.tile(index, chosen)
+                chosen -> mint
+                else -> C.panel
+            }
+            val frame = when {
+                tile.radius >= 0 || tile.border > 0 -> {
+                    M.widgetFrame(tile.radius, tile.border, hexInk(tile.borderColor) ?: Color.White,
+                        if (action == "Time" || mediaTile) Color.Transparent else fill)
+                }
+                action == "Time" -> M.clipToBounds()
+                else -> M.frame(fill, C.line, clipContent = true, folded = !mediaTile, index = index)
+            }
+            val slotW = cellW * tile.w
+            val slotH = cellH * tile.h
+            val extent = frameSize(slotW.value, slotH.value, tile.w == tile.h, tile.radius)
+            val bounds = M.offset(cellW * tile.x + (slotW - extent.width.dp) / 2,
+                cellH * tile.y + (slotH - extent.height.dp) / 2)
+                .size(extent.width.dp, extent.height.dp).padding(2.dp)
+                .then(frame)
                 .rotateContent(tile.rotation)
             if (action == "Now playing" || action == "Open Music") {
                 Box(bounds) {
-                    AlbumTile(media, ink, tile.label, action == "Open Music", vm.busy) { command ->
+                    AlbumTile(reading, tile.musicFace, if (C.modern && customInk == null) C.pop else ink, tile.label, action == "Open Music", vm.busy) { command ->
                         if (command == "Open Music") open(command)
                         else vm.send(bridge, "/media", listOf("action" to command,
                             "player" to media.s("player"), "track" to media.s("track")))
                     }
                 }
             } else if (action == "Media") {
-                Box(bounds) { MediaTile(fit = source.w == 2f && source.h == 3f) { open("Media library") } }
+                Box(bounds) { MediaTile(tile, fit = source.w == 2f && source.h == 3f) { pickMedia(tile) } }
             } else if (action == "Time") {
                 val prefs = Pref.current
                 val custom = hexInk(prefs["ink"])
@@ -179,7 +276,11 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
                 Box(bounds.clickable(onClickLabel = "Open clock settings") { open("Time") }
                     .alpha(clockAlpha(prefs["brightness"]?.toFloatOrNull() ?: 1f))
                     .semantics { contentDescription = "Time $time" }) {
-                    TimeWidgetDigits(time, color)
+                    val inset = tile.radius.coerceAtLeast(0f) * .00295f
+                    Box(M.fillMaxSize().padding(tile.border.dp).padding(
+                        horizontal = extent.width.dp * inset, vertical = extent.height.dp * inset)) {
+                        TimeWidgetDigits(time, color)
+                    }
                 }
             } else Box(
                 bounds.clickable(enabled = enabled && !vm.busy && action !in readOnly) {
@@ -197,13 +298,17 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit) {
                 }, Alignment.Center
             ) {
                 Texture()
-                Column(M.padding(horizontal = 5.dp), Arrangement.spacedBy(3.dp),
+                if (C.modern && value.isEmpty()) {
+                    TileContent(index, tile.label.ifBlank { action.removePrefix("Monitor: ").removePrefix("Open ") },
+                        icon, ink, if (radioOn) Color.White else if (enabled) C.tileInk(chosen) else C.tileInk(chosen).copy(.55f),
+                        (contentHeight.value - 32).toInt().coerceIn(14, 38), 14, chosen || radioOn)
+                } else Column(M.padding(horizontal = 5.dp), Arrangement.spacedBy(3.dp),
                     Alignment.CenterHorizontally) {
                     if (value.isEmpty()) Icon(icon, (contentHeight.value - 40).toInt().coerceIn(14, 38), ink)
                     else Txt(value, if (tile.w > 1 && tile.h > 1) 30 else 17, ink)
                     Txt(tile.label.ifBlank { action.removePrefix("Monitor: ").removePrefix("Open ") },
-                        if (contentWidth <= 1f) 12 else 14, if (enabled) Dark.text else Dark.muted)
-                    if (chosen) Spacer(M.size(24.dp, 3.dp).background(Dark.red))
+                        if (contentWidth <= 1f) 12 else 14, if (C.modern) C.tileInk(chosen) else if (enabled) hardware.text else hardware.muted)
+                    if (chosen) Spacer(M.size(24.dp, 3.dp).background(hardware.red))
                 }
             }
         }

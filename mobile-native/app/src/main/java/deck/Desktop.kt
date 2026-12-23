@@ -40,12 +40,12 @@ internal val shortcuts =
         "VS Code" to "code",
         "Browser" to "globe",
         "Files" to "folder",
-        "Spotify" to "music",
+        "Spotify" to "spotify",
         "Discord" to "message-circle",
         "Snip" to "scissors",
-        "Task Manager" to "activity",
+        "Task Manager" to "tasks",
         "Mute" to "volume-x",
-        "Screen Off" to "monitor",
+        "Screen Off" to "screen-off",
         "Lock" to "lock",
         "Settings" to "sliders",
         "Notepad" to "file-text",
@@ -59,6 +59,7 @@ internal val shortcuts =
 
 @Composable
 fun Texture(id: Int = R.drawable.dots, ink: Color = Dark.raised) {
+    if (C.styled) return
     val image = ImageBitmap.imageResource(id)
     Spacer(
         M.fillMaxSize().padding(if (id == R.drawable.grille) 0.dp else 4.dp).drawWithCache {
@@ -73,10 +74,9 @@ fun Texture(id: Int = R.drawable.dots, ink: Color = Dark.raised) {
 }
 
 @Composable
-fun Dock(slots: List<String>?, open: (String) -> Unit) {
+fun Dock(slots: List<String>?, reading: Reading, open: (String) -> Unit) {
     val vm = VM.current
     val b = Link.current
-    val reading = feed("/connection?radios=1", 2500)
     val desktop = reading.data.rows("shortcuts").associateBy { it.s("label") }
     val items = slots ?: desktop.keys.toList()
     val media = feed("/media", 1500, items.any { it in transport }).data
@@ -89,9 +89,13 @@ fun Dock(slots: List<String>?, open: (String) -> Unit) {
         vm.send(b, "/launch", listOf("app" to name, "action" to action))
     }
     val list = rememberLazyListState()
+    val motion = Motion.current
+    val glow = C.style == AppTheme.Glow
     BoxWithConstraints(M.widthIn(max = 920.dp).fillMaxSize().padding(14.dp, 36.dp)) {
-        val cols = if (maxWidth >= 492.dp) 4 else if (maxWidth >= 332.dp) 3 else 2
-        val h = floor((maxHeight.value - 40) / 3).coerceIn(36f, 112f).dp
+        val cols = if (maxWidth >= 492.dp) 4 else if (glow) 2 else if (maxWidth >= 332.dp) 3 else 2
+        val rows = if (glow && cols == 4) 2 else 3
+        val h = floor((maxHeight.value - 24 - 8 * (rows - 1)) / rows)
+            .coerceIn(36f, if (glow) 220f else 112f).dp
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             modifier = M.fillMaxSize(),
@@ -125,13 +129,25 @@ fun Dock(slots: List<String>?, open: (String) -> Unit) {
                 )
             }
             LazyColumn(
-                M.height(h * 3 + 16.dp),
+                M.height(h * rows + 8.dp * (rows - 1)),
                 state = list,
                 flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Start),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(items.chunked(cols)) { rowIndex, row ->
-                    Row(M.height(h), Arrangement.spacedBy(8.dp)) {
+                    Row(M.height(h).graphicsLayer {
+                        if (motion) {
+                            val info = list.layoutInfo
+                            val item = info.visibleItemsInfo.firstOrNull { it.index == rowIndex }
+                            if (item != null) {
+                                val clipped = maxOf(0, -item.offset, item.offset + item.size - info.viewportEndOffset)
+                                val fraction = (clipped / size.height).coerceIn(0f, 1f)
+                                alpha = 1f - fraction * fraction
+                                scaleX = 1f - .06f * fraction
+                                scaleY = scaleX
+                            }
+                        }
+                    }, Arrangement.spacedBy(8.dp)) {
                         row.forEachIndexed { column, name ->
                             if (name.isEmpty()) {
                                 Spacer(M.weight(1f))
@@ -148,8 +164,11 @@ fun Dock(slots: List<String>?, open: (String) -> Unit) {
                             }
                             val options = item.s("picker") != "" || item.optBoolean("settingsAvailable")
                             val i = rowIndex * cols + column
+                            val radioOn = on && C.radioTile(name)
                             val ink =
-                                when (name) {
+                                if (radioOn) C.pop else if (C.modern) C.tileInk(on) else if (C.cut) {
+                                    if (name == "Spotify") Color(0xff008f48) else C.text
+                                } else when (name) {
                                     "Spotify" -> Color(0xff1ed760)
                                     "Crunchyroll" -> Color(0xffff782b)
                                     else ->
@@ -165,9 +184,13 @@ fun Dock(slots: List<String>?, open: (String) -> Unit) {
                             Box(
                                 M.weight(1f)
                                     .fillMaxHeight()
-                                    .frame(if (on) C.red else Color.Black, C.line)
+                                    .frame(
+                                        if (radioOn) radioFill else if (C.styled) C.tile(i, on)
+                                        else if (on) C.red else Color.Black,
+                                        C.line, folded = true, index = i,
+                                    )
                                     .combinedClickable(
-                                        enabled = !vm.busy && (available || options),
+                                        enabled = !vm.busy,
                                         onLongClick =
                                             if (options)
                                                 ({
@@ -180,6 +203,11 @@ fun Dock(slots: List<String>?, open: (String) -> Unit) {
                                             else null,
                                     ) {
                                         when {
+                                            !available && options -> {
+                                                if (item.s("picker") != "") dialog = item
+                                                else launch(name, "settings")
+                                            }
+                                            !available -> vm.feedback = "$name is unavailable on the desktop"
                                             name == "Lock" -> dialog = item
                                             native -> open(name)
                                             control >= 0 && available -> {
@@ -194,34 +222,35 @@ fun Dock(slots: List<String>?, open: (String) -> Unit) {
                                 Alignment.Center,
                             ) {
                                 Texture(ink = if (on) C.bg.copy(.25f) else Dark.raised)
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Icon(
-                                        when (name) {
-                                            "Previous" -> "skip-back"
-                                            "Next" -> "skip-forward"
-                                            "Play / Pause" -> if (playing) "pause" else "play"
-                                            "Open Music" -> "music"
-                                            "Open Clock" -> "clock"
-                                            "Stopwatch" -> "stopwatch"
-                                            "Alarm" -> "bell"
-                                            "Pomodoro" -> "hourglass"
-                                            "Open Media" -> "play"
-                                            "Media library" -> "folder"
-                                            "Open Monitor" -> "monitor"
-                                            else -> shortcuts[name] ?: "grid"
-                                        },
-                                        (h.value - 36).toInt().coerceIn(14, 38),
-                                        if (available || options) ink else Dark.edge,
-                                    )
-                                    Txt(
-                                        name + if (vm.busy && pending == name) "…" else "",
-                                        14,
-                                        if (on) C.bg else Dark.text.copy(alpha = if (available || options) 1f else .48f),
-                                    )
+                                val labelInk = when {
+                                    radioOn -> Color.White
+                                    C.modern -> C.tileInk(on)
+                                    on && !C.cut -> C.bg
+                                    else -> hardware.text
                                 }
+                                TileContent(
+                                    i, name + if (vm.busy && pending == name) "…" else "",
+                                    when (name) {
+                                        "Previous" -> "skip-back"
+                                        "Next" -> "skip-forward"
+                                        "Play / Pause" -> if (playing) "pause" else "play"
+                                        "Open Music" -> "music"
+                                        "Open Clock" -> "clock"
+                                        "Stopwatch" -> "stopwatch"
+                                        "Alarm" -> "bell"
+                                        "Pomodoro" -> "hourglass"
+                                        "Open Media" -> "play"
+                                        "Media library" -> "folder"
+                                        "Open Monitor" -> "monitor"
+                                        else -> item.s("icon").ifBlank {
+                                            if (item.optBoolean("website")) "globe" else shortcuts[name] ?: "grid"
+                                        }
+                                    },
+                                    if (available || options) ink else if (C.modern) ink.copy(.48f) else hardware.edge,
+                                    labelInk.copy(alpha = if (available || options) 1f else .48f),
+                                    (h.value - 36).toInt().coerceIn(14, 38),
+                                    if (C.cut && h >= 60.dp) 19 else 14, on,
+                                )
                             }
                         }
                         repeat(cols - row.size) { Spacer(M.weight(1f)) }
@@ -389,15 +418,18 @@ fun Monitor() {
         Arrangement.spacedBy(8.dp),
     ) {
         if (status != "") Txt(status, 13, C.danger, m = M.align(Alignment.End), lines = 2)
-        CompositionLocalProvider(Theme provides Dark) {
+        CompositionLocalProvider(Theme provides hardware) {
             repeat(2) { row ->
                 Row(M.weight(1f), Arrangement.spacedBy(8.dp)) {
                     repeat(4) { col ->
                         val i = row * 4 + col
                         val chosen = d.s("mode") == monitorModes[i]
-                        val ink = if (d.length() == 0) C.edge else if (chosen) C.red else C.muted
+                        val ink = if (d.length() == 0) C.edge else if (C.modern) C.tileInk(chosen) else if (chosen) C.red else C.muted
                         Box(
-                            M.weight(1f).fillMaxHeight().frame(Color.Black, C.line).clickable(
+                            M.weight(1f).fillMaxHeight().frame(
+                                if (C.styled) C.tile(i, chosen) else Color.Black,
+                                C.line, folded = true, index = i,
+                            ).clickable(
                                 enabled = d.length() > 0 && !vm.busy
                             ) {
                                 if (!chosen || i == 0) command("mode", monitorModes[i])
@@ -405,9 +437,10 @@ fun Monitor() {
                             Alignment.Center,
                         ) {
                             Texture()
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (C.modern) TileContent(i, monitorNames[i], monitorSymbols[i], ink, ink, 36, 14, chosen)
+                            else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(monitorSymbols[i], 36, ink)
-                                Txt(monitorNames[i], 14, ink)
+                                Txt(monitorNames[i], if (C.cut) 17 else 14, ink)
                                 if (chosen)
                                     Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                                         repeat(6) { Spacer(M.size(4.dp, 3.dp).background(ink)) }
@@ -417,7 +450,7 @@ fun Monitor() {
                     }
                 }
             }
-            Box(M.fillMaxWidth().frame(Color.Black, C.line)) {
+            Box(M.fillMaxWidth().frame(if (C.styled) C.panel else Color.Black, C.line)) {
                 Box(M.matchParentSize()) { Texture() }
                 Row(
                     M.fillMaxWidth().padding(12.dp, 8.dp),
@@ -442,7 +475,7 @@ fun Monitor() {
                         enabled && !vm.busy,
                         M.weight(1f),
                         { preview = it },
-                        trackColor = Dark.red,
+                        trackColor = C.red,
                     ) {
                         command("brightness", (it * max).roundToInt().toString())
                     }

@@ -17,10 +17,11 @@ def quote(value):
 
 def linux_unit(python, root, adb):
     # Explicit paths work even when the login manager has a different PATH.
-    path = str(Path(adb).parent) + ":/usr/local/bin:/usr/bin:/bin"
+    path = str(Path(adb).parent) + ":/usr/local/bin:/usr/bin:/bin:/snap/bin"
     return f"""[Unit]
 Description=ZweiScreen desktop bridge (automatic USB and Wi-Fi)
-After=graphical-session.target
+PartOf=graphical-session.target
+After=graphical-session-pre.target
 
 [Service]
 Type=simple
@@ -33,7 +34,7 @@ UMask=0077
 StandardOutput=null
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target
 """
 
 
@@ -55,6 +56,8 @@ def linux(remove):
     if (config / "autostart/zweiscreen.desktop").exists():
         raise SystemExit("Remove the previous zweiscreen.desktop autostart entry first.")
     unit.parent.mkdir(parents=True, exist_ok=True)
+    if unit.exists() and "WantedBy=default.target" in unit.read_text():
+        control("disable", UNIT)
     unit.write_text(linux_unit(sys.executable, ROOT, shutil.which("adb")), encoding="utf-8")
     control("daemon-reload")
     control("enable", UNIT)

@@ -408,3 +408,79 @@ body.expanded #stage:has(.native.dock) #hint .editWidget{display:inline-flex}
 .gridStage #canvas::after{left:0;right:0;top:var(--snap-y,0);height:0}
 .gridStage #canvas[style*="--snap-x"]::before{width:2px;transform:translateX(-50%)}
 .gridStage #canvas[style*="--snap-y"]::after{height:2px;transform:translateY(-50%)}
+
+#navChoices,#frameControls{margin:14px 0}
+#navChoices summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13px}
+#navChoices summary:after{content:"⌄";font-size:16px}
+#navChoices[open] summary:after{transform:rotate(180deg)}
+#navSample{margin-left:auto;margin-right:8px;display:flex}
+#symbolGroup,#shortcutGroup{margin-top:10px;width:100%}
+.symbolGrid{max-height:285px;overflow-y:auto;align-content:start;display:grid;grid-template-columns:repeat(auto-fit,minmax(34px,1fr));gap:5px;margin-top:10px}
+.symbolGrid button{width:100%;aspect-ratio:1;padding:4px;min-width:0}
+.symbolGrid button[aria-pressed=true]{background:var(--accent);color:white}
+.symbolGrid svg,#navSample svg{width:21px;height:21px}
+svg.symbol path{fill:currentColor;fill-rule:evenodd;stroke:none}
+svg.symbol.logo path{fill-rule:nonzero}
+.symbolGrid button[aria-pressed=true]{color:var(--accentText)}
+#chooseIcon{display:flex;align-items:center;gap:9px;width:100%;padding:10px;margin-top:14px}
+#shortcutValue{margin-left:auto;color:var(--soft);font-size:12px}
+#shortcutSample svg,#registered svg{width:21px;height:21px;vertical-align:middle}
+#registered strong{flex:1;min-width:0}
+#registered .line{gap:8px}
+#shortcutPicker .symbolGrid{max-height:min(46dvh,390px);margin:15px 0;scrollbar-width:thin}
+#shortcutPicker .symbolGrid button{display:grid;place-items:center}
+#pickedIcon{overflow-wrap:anywhere;color:var(--soft);font-size:13px}
+#frameControls{border-block:1px solid var(--line);padding:12px 0}
+#frameControls output{font-variant-numeric:tabular-nums}
+#frameControls input[type=range]{width:100%;accent-color:var(--accent)}
+#canvas .tile.selected:has(.mediaPreview),#canvas .albumTile.selected{outline:2px solid var(--accent);outline-offset:-3px}
+
+.gridStage #canvas{container-type:size}
+#canvas .timeTile svg{scale:var(--digit-scale,1)}
+/* Keep the thumb's travel aligned with the ends of the track. */
+body input[type=range]{
+  appearance:none;display:block;width:100%;height:28px;padding:0;border:0;
+  margin:3px 0 10px;background:transparent;cursor:pointer;touch-action:pan-y;
+  --track:linear-gradient(to right,var(--accent) var(--level,0%),var(--line) var(--level,0%))
+}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{
+  appearance:none;height:16px;width:16px;margin-top:-5.5px;border-radius:50%;
+  background:var(--accent);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--accent)
+}
+input[type=range]::-moz-range-track{height:5px;border-radius:5px;background:var(--track)}
+input[type=range]::-moz-range-thumb{
+  height:12px;width:12px;border-radius:50%;background:var(--accent);
+  border:2px solid var(--panel);box-shadow:0 0 0 1px var(--accent)
+}
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+#canvas .albumTile[data-face] .tileContent {
+  container-type:size;
+  background:#101116;
+  overflow:hidden;
+}
+#canvas .albumTile .disc {
+  position:absolute;
+  width:86cqmin;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:radial-gradient(circle,#101117 12%,#eee 12.5%,#222 13% 26%,#eee9 27%,transparent 28% 31%,#fff5 32%,transparent 33%),
+    radial-gradient(circle at 62% 46%,#f28048 0 22%,transparent 23%),linear-gradient(140deg,#23445a,#33376b 57%,#895d7a);
+  box-shadow:0 0 0 1px #fff9,0 3cqmin 8cqmin #0004;
+}
+#canvas [data-face="case"] .tileContent::before {
+  content:"";
+  width:96cqmin;
+  aspect-ratio:1;
+  border:2cqmin double #ddd;
+  border-radius:4cqmin;
+  box-shadow:inset 4cqmin 0 2cqmin #fff6;
+}
+#canvas .albumTile[data-face="vinyl"] .tileContent {background:linear-gradient(#c4bfbb,#f4f2ef)}
+#canvas [data-face="vinyl"] .disc {width:100cqmin;top:-48cqmin}
+.trackInfo {position:absolute;top:59%;white-space:pre;text-align:center;color:#24211f;font:5.8cqmin/1.7 monospace}
+@container (aspect-ratio > 1.45) {
+  #canvas [data-face="vinyl"] .disc {top:0;left:-48cqmin}
+  .trackInfo {top:auto;left:54cqmin;right:16cqmin}
+}

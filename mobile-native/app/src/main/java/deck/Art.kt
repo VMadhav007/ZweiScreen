@@ -77,21 +77,93 @@ fun Wallpaper(active: Boolean, hidden: Boolean) {
     val id = Pref.current["background"].orEmpty()
     if (hidden) return
     if (id != "") {
+        // One shared wallpaper, with no palette tint or theme art over it.
+        Spacer(M.fillMaxSize().background(Color.Black))
         Artwork(id, active && Motion.current, wallpaper = true)
-        val brightness = Pref.current["wallpaperBrightness"]?.toIntOrNull() ?: 42
+        val brightness = (Pref.current["wallpaperBrightness"]?.toIntOrNull() ?: 42).coerceIn(0, 100)
         Spacer(M.fillMaxSize().background(Color.Black.copy(1f - brightness / 100f)))
+        return
+    }
+    PlainWallpaper()
+}
+
+@Composable
+private fun PlainWallpaper() {
+    if (C.style == AppTheme.Block) {
+        Image(painterResource(R.drawable.block_tower), null,
+            M.fillMaxSize().background(Brush.verticalGradient(listOf(C.bg, Color(0xffe7e7e8)))),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        return
+    }
+    if (C.style == AppTheme.Aura) {
+        Spacer(M.fillMaxSize().drawWithCache {
+            // Keep the luminous core in frame in both orientations.
+            val w = size.width
+            val h = size.height
+            val center = Offset(.72f * w, .46f * h)
+            val radius = size.minDimension * .44f
+            val field = Brush.radialGradient(
+                0f to Color(0xff09090b), .52f to Color(0xff101012),
+                .64f to Color(0xff20175f), .73f to Color(0xff493abb),
+                .85f to Color(0xffafa9ec), 1f to Color(0xfffafafe),
+                center = Offset(w * .76f, h * .18f), radius = h * .8f)
+            val rim = Brush.radialGradient(
+                0f to Color.White, .54f to Color.White, .67f to Color(0xffcbd6ff),
+                .76f to Color(0xff455edc), .84f to Color(0x994426cd),
+                1f to Color(0x004426cd), center = center, radius = radius)
+            val gold = Brush.radialGradient(
+                0f to Color.White, .42f to Color(0xfffffeda), .59f to Color(0xfffff538),
+                .68f to Color(0xffffbe29), .77f to Color(0x945c2b13),
+                .91f to Color(0x005c2b13),
+                center = center + Offset(0f, radius * .15f), radius = radius)
+            val core = Brush.radialGradient(
+                0f to Color.White, .51f to Color.White, .62f to Color(0xeafffef6),
+                .76f to Color(0x00fff9dd), center = center - Offset(0f, radius * .09f),
+                radius = radius)
+            onDrawBehind {
+                scale(w / h * 1.9f, 1f, Offset(w * .76f, h * .18f)) {
+                    drawRect(field, topLeft = Offset(-h, 0f), size = Size(w + 2*h, h))
+                }
+                drawRect(rim)
+                drawRect(gold)
+                drawRect(core)
+            }
+        })
+        return
+    }
+    if (C.cut) {
+        Spacer(M.fillMaxSize().drawWithCache {
+            val dots = Path()
+            val step = 8.dp.toPx()
+            val radius = 1.45.dp.toPx()
+            var y = 0f
+            while (y < size.height) {
+                var x = 0f
+                while (x < size.width) {
+                    dots.addOval(Rect(Offset(x, y), radius))
+                    x += step
+                }
+                y += step
+            }
+            val fade = Brush.linearGradient(listOf(Color.Black.copy(.14f), Color.Transparent,
+                Color.Black.copy(.12f), Color.Transparent))
+            onDrawBehind {
+                drawPath(dots, fade)
+            }
+        })
+        return
     }
     val tint by animateFloatAsState(if (C == Light) .85f else 0f, tween(110), label = "Tint")
     Spacer(M.fillMaxSize().background(Light.bg.copy(tint)))
 }
 
 @Composable
-fun Library(kind: String, close: () -> Unit) {
+fun Library(kind: String, selection: String = kind, close: () -> Unit) {
     val ctx = LocalContext.current
     val vm = VM.current
     val p = Pref.current
     val list = files(p, kind)
-    val selected = p[kind].orEmpty()
+    val selected = p[selection].orEmpty()
     val bg = kind == "background"
     var remove by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -147,22 +219,30 @@ fun Library(kind: String, close: () -> Unit) {
                     if (added.isNotEmpty())
                         vm.save(
                             "${kind}Items" to (list + added).joinToString("|"),
-                            kind to added.first(),
+                            selection to added.first(),
                         )
                     if (added.size != uris.size)
                         error = "Some files could not be imported. Choose a supported image or MP4."
                     busy = false
                 }
         }
-    Sheet(if (bg) "Background" else "Media library", { if (!busy) close() }) {
-        Key(
-            if (busy) "Working…" else if (bg) "Add art" else "Add media",
-            "folder",
-            enabled = !busy,
-        ) {
-            picker.launch(
-                arrayOf("image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4")
-            )
+    Sheet(if (bg) "Background" else if (selection != kind) "Choose widget media" else "Media library", { if (!busy) close() }) {
+        Row(M.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Key(if (busy) "Working…" else if (bg) "Add art" else "Add media",
+                "folder", enabled = !busy) {
+                picker.launch(arrayOf("image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4"))
+            }
+            if (bg) {
+                val level = (p["wallpaperBrightness"]?.toIntOrNull() ?: 42).coerceIn(0, 100)
+                var drag by remember { mutableStateOf<Float?>(null) }
+                Column(M.weight(1f)) {
+                    Txt("Brightness  ${drag?.let { (it * 100).roundToInt() } ?: level}%", 13)
+                    Slider("Wallpaper brightness", level / 100f, !busy, M.fillMaxWidth(),
+                        preview = { drag = it }) {
+                        vm.save("wallpaperBrightness" to (it * 100).roundToInt().coerceIn(0, 100))
+                    }
+                }
+            }
         }
         if (error != "") Txt(error, 13, C.danger, lines = 3)
         if (list.isEmpty() && !bg) Txt("Add a GIF, video, or image.")
@@ -177,26 +257,26 @@ fun Library(kind: String, close: () -> Unit) {
                 items(choices, key = { it }) { id ->
                     Row(
                         M.fillMaxWidth()
-                            .frame(C.raised, if (id == selected) C.red else C.line)
+                            .frame(if (C.modern && id == selected) C.panel else C.raised, if (id == selected) C.red else C.line)
                             .padding(6.dp),
                         Arrangement.spacedBy(6.dp),
                         Alignment.CenterVertically,
                     ) {
                         Row(
                             M.weight(1f).clickable(enabled = !busy) {
-                                vm.save(kind to id)
+                                vm.save(selection to id)
                                 close()
                             },
                             Arrangement.spacedBy(8.dp),
                             Alignment.CenterVertically,
                         ) {
-                            Box(M.size(66.dp, 50.dp).background(Color.Black)) {
-                                if (id.isNotEmpty()) Artwork(id, false, true)
+                            Box(M.size(66.dp, 50.dp).background(if (id.isEmpty()) C.bg else Color.Black)) {
+                                if (id.isNotEmpty()) Artwork(id, false, true) else PlainWallpaper()
                             }
                             Txt(name(id).ifBlank { "Plain" }, 13, if (id == selected) C.red else C.text,
                                 m = M.weight(1f), lines = 2)
                         }
-                        if (id.isNotEmpty()) Key("Remove", "x", enabled = !busy, only = true) { remove = id }
+                        if (selection == kind && id.isNotEmpty()) Key("Remove", "x", enabled = !busy, only = true) { remove = id }
                     }
                 }
             }
@@ -288,7 +368,7 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
                 M.fillMaxSize(),
             ) {
                 it.scaleType = if (fit) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-                it.setImageDrawable(image)
+                if (it.drawable !== image) it.setImageDrawable(image)
             }
             DisposableEffect(image, play) {
                 val animation = image as? AnimatedImageDrawable
@@ -377,13 +457,22 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
     if (failed) Txt("Video unavailable on this device.", 14, Dark.red)
 }
 
-// Both screens read the same library and use one selection. Restoring an off-screen
-// pager must never overwrite a newer choice from another page or the library sheet.
+// Widgets share the library. Each widget owns its selection and per-file crop.
 @Composable
 private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit: Boolean,
-                       muted: Boolean = false, tap: (() -> Unit)? = null) {
+                       muted: Boolean = false, widget: DeckTile? = null, tap: (() -> Unit)? = null) {
     val vm = VM.current
-    val current = Pref.current["media"]
+    val selection = if (widget == null) "media" else "widgetMedia.${widget.widgetId}"
+    val current = Pref.current[selection]?.takeIf { it in list } ?: Pref.current["media"]
+    LaunchedEffect(selection, current, list) {
+        if (widget != null && vm.settings.value[selection] !in list)
+            vm.save(selection to (current?.takeIf { it in list } ?: list.first()))
+    }
+    val savedLayout = if (widget == null) Pref.current["deckLayout"] else null
+    val crops = remember(widget?.crops, savedLayout) {
+        if (widget != null) org.json.JSONObject(widget.crops)
+        else savedLayout?.let { org.json.JSONObject(it).optJSONObject("mediaCrops") }
+    }
     val active = Active.current && enabled
     key(list) {
         val count = list.size
@@ -397,17 +486,15 @@ private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit:
             if (pager.settledPage % count != chosen)
                 pager.scrollToPage(pager.settledPage / count * count + chosen)
             snapshotFlow { pager.settledPage }.drop(1).collect { page ->
-                vm.save("media" to list[page % count])
+                vm.save(selection to list[page % count])
             }
         }
         VerticalPager(pager, M.fillMaxSize(), userScrollEnabled = active) { i ->
             val id = list[i % count]
             val prefs = Pref.current
             val hash = id.drop(1).substringBefore('_')
-            val remote = remember(prefs["deckLayout"], hash) {
-                prefs["deckLayout"]?.let { org.json.JSONObject(it).optJSONObject("mediaCrops")?.optJSONObject(hash) }
-            }
-            val cropKey = "mediaCrop.$hash"
+            val remote = crops?.optJSONObject(hash)
+            val cropKey = if (widget == null) "mediaCrop.$hash" else "widgetCrop.${widget.widgetId}.$hash"
             val revision = remote?.s("revision").orEmpty()
             val local = prefs[cropKey]?.takeIf { it.substringBefore(':') == revision }?.substringAfter(':')
             val crop = when {
@@ -437,7 +524,7 @@ private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit:
 }
 
 @Composable
-internal fun MediaTile(fit: Boolean, open: () -> Unit) {
+internal fun MediaTile(widget: DeckTile, fit: Boolean, open: () -> Unit) {
     val list = files(Pref.current, "media")
     Box(M.fillMaxSize().clipToBounds().clickable(enabled = list.isEmpty(), onClick = open)
         .semantics { contentDescription = "Media library" }, Alignment.Center) {
@@ -447,7 +534,7 @@ internal fun MediaTile(fit: Boolean, open: () -> Unit) {
                 Icon("folder", 25, Dark.red)
                 Txt("Add media", 13, Dark.text)
             }
-        } else MediaPager(list, enabled = true, play = true, fit = fit, muted = true, tap = open)
+        } else MediaPager(list, enabled = true, play = true, fit = fit, muted = true, widget = widget, tap = open)
     }
 }
 

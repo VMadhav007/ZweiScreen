@@ -153,6 +153,7 @@ class DeviceChecks : Instrumentation() {
         val bytes = java.io.ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 90, bytes)
         val data = JSONObject().put("title", "Test track").put("artist", "ZweiScreen QA")
+            .put("length", 258000000).put("position", 161000000)
             .put("status", "Playing").put("previous", true).put("next", true).put("toggle", true)
             .put("art", "data:image/jpeg;base64," + android.util.Base64.encodeToString(bytes.toByteArray(), 2))
         screen = startActivitySync(Intent(targetContext, MainActivity::class.java)
@@ -163,7 +164,7 @@ class DeviceChecks : Instrumentation() {
                     HorizontalPager(rememberPagerState(1) { 3 }) { page ->
                         if (page == 1) Box(M.fillMaxSize(), Alignment.Center) {
                             Box(M.fillMaxSize(.6f).frame(Ink.Black, C.line, clipContent = true)) {
-                                AlbumTile(data, Ink(0xffff6644), "", false, false) { received.add(it) }
+                                AlbumTile(Reading(data), args.getString("face", "cover"), Ink(0xffff6644), "", false, false) { received.add(it) }
                             }
                         }
                     }

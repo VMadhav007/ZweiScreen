@@ -44,11 +44,29 @@ const paths = {
   info:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.2",
   check:"M4 13l5 5L20 6"
 };
-function icon(name) {
+function automaticIcon(target) {
+  if(!/^https?:\/\//i.test(target)) return "";
+  try {
+    let host=new URL(target).hostname.replace(/\.$/,"");
+    while(host.includes(".")) {
+      if(Object.hasOwn(config.siteIcons,host)) return config.siteIcons[host];
+      host=host.slice(host.indexOf(".")+1);
+    }
+  } catch {}
+  return "";
+}
+function shortcutIcon(name) {
+  if(!config || !Object.hasOwn(config.added,name)) return "";
+  return Object.hasOwn(config.shortcutIcons,name) ? config.shortcutIcons[name] : automaticIcon(config.added[name]);
+}
+function icon(name,custom=true) {
+  const keyName=custom && shortcutIcon(name);
+  if(keyName) return navSymbol({type:"Dock",navIcon:keyName});
   const ns="http://www.w3.org/2000/svg";
   const svg=document.createElementNS(ns,"svg"), path=document.createElementNS(ns,"path");
   svg.setAttribute("viewBox","0 0 24 24");
   svg.setAttribute("aria-hidden","true");
+  if(custom && /^https?:\/\//i.test(config?.added?.[name] || "")) name="Browser";
   name=name.replace(/^Open /,"");
   if(name.startsWith("Monitor: ")) name="Monitor";
   const key=({Stopwatch:"Clock",Alarm:"Clock",Pomodoro:"Clock","Media library":"Files","Task Manager":"Metrics",Time:"Clock","Now playing":"Music"})[name] || name;
@@ -158,13 +176,31 @@ function freeSpot(t,near={x:0,y:0}) {
 function place(data,x,y) {
   const i=data.tile ?? (x===undefined && tile()?.action==="" ? selected : -1);
   const t=i>=0 ? {...page().tiles[i]} : blank(0,0);
-  if("action" in data) t.action=data.action;
+  if("action" in data && t.action!==data.action) {
+    t.action=data.action;
+    delete t.crops;
+    delete t.musicFace;
+    delete t.widgetId;
+    if(t.action==="Media") t.widgetId=uid();
+  }
   const pos=i>=0 ? {x:x??t.x,y:y??t.y} :
     freeSpot(t,x===undefined?{auto:true}:{x,y});
   if(!pos || !fits({...t,...pos},i)) return message("No room here. Resize a widget or move it into a free area.",true);
   edit(()=>{selected=i<0?page().tiles.length:i;page().tiles[selected]={...t,...pos};});
 }
 function positionBox(node,t) {
+  if(framed.has(t.action)) {
+    // Use the grid as the size container, independent of preview scaling.
+    const w=100*t.w/COLS, h=100*t.h/ROWS;
+    const f=t.w===t.h ? (t.radius??0)/50 : 0;
+    const side="min("+w+"cqw,"+h+"cqh)";
+    const radius=t.radius??(t.action==="Time"?0:12);
+    node.style.borderRadius="calc(("+side+" - .52cqw) * "+radius/100+")";
+    const extent=dimension=>"calc("+dimension+" * "+(1-f)+" + "+side+" * "+f+" - .52cqw)";
+    Object.assign(node.style,{left:100*(t.x+t.w/2)/COLS+"%",top:100*(t.y+t.h/2)/ROWS+"%",
+      translate:"-50% -50%",width:extent(w+"cqw"),height:extent(h+"cqh")});
+    return;
+  }
   Object.assign(node.style,{left:"calc("+100*t.x/COLS+"% + .26cqw)",top:"calc("+100*t.y/ROWS+"% + .26cqw)",
     width:"calc("+100*t.w/COLS+"% - .52cqw)",height:"calc("+100*t.h/ROWS+"% - .52cqw)"});
 }
@@ -298,6 +334,7 @@ function select(i) { index = i; selected = -1; render(); }
 function addPage(copy) {
   if (deck.pages.length >= 16) return message("The deck holds up to 16 pages.",true);
   const p = copy ? structuredClone(page()) : {type:"Grid",name:"Custom",tiles:[]};
+  if(copy) for(const t of p.tiles) if(t.widgetId) t.widgetId=uid();
   p.visible = deck.pages.filter(p => p.visible).length < 8;
   edit(() => { deck.pages.splice(++index,0,p); selected = -1; });
   if (!p.visible) message("Added as hidden. Hide another page to show this one.",true);
@@ -384,7 +421,8 @@ const glyphs = {
   "edit-3": "..............######......#....##.....#....###....#......#....#.####.#....#......#....#.####.#....#......#....#.###..#....########.............."
 };
 function dockIcon(action) {
-  const svg=icon("Dock"), path=svg.firstChild;
+  if(shortcutIcon(action) || /^https?:\/\//i.test(config.added[action] || "")) return icon(action);
+  const svg=icon("Dock",false), path=svg.firstChild;
   svg.setAttribute("viewBox","0 0 12 12");
   svg.classList.add("pixelIcon");
   const pattern=glyphs[glyphNames[action]] || glyphs.grid;
@@ -696,6 +734,7 @@ function clockPanel() {
   $("clockFace").value=c.face;
   $("clockColor").value=$("clockHex").value=c.color;
   $("brightness").value=c.brightness;
+  showRange($("brightness"));
   $("percent").textContent=c.brightness+"%";
   for(const key of ["military","seconds"]) $(key).checked=c[key];
   $("seconds").disabled=c.face==="Kubeon";
@@ -816,7 +855,116 @@ function toast(text,error=false) {
   noticeTimer=setTimeout(()=>$("notice").hidden=true,4500);
 }
 
+const uid=()=>crypto.randomUUID().replaceAll("-","");
+function identifyWidgets(layout) {
+  layout.pages.forEach((p,i)=>p.tiles.forEach((t,j)=>{
+    if(t.action==="Media") t.widgetId??="legacy_"+i+"_"+j;
+  }));
+  return layout;
+}
+function navSymbol(p) {
+  const svg=icon(p.type,false);
+  if(p.navIcon && Object.hasOwn(config.navIcons,p.navIcon)) {
+    svg.firstChild.setAttribute("d",config.navIcons[p.navIcon]);
+    svg.classList.add("symbol");
+    if(p.navIcon.startsWith("Website · ")) svg.classList.add("logo");
+  }
+  return svg;
+}
+function symbolGroup(key) {
+  if(key.startsWith("Website · ")) return "sites";
+  if(key.endsWith("(approx.)")) return "approx";
+  if(key.startsWith("Star ")) return "stars";
+  if(key.startsWith("Shape ")) return "shapes";
+  return "original";
+}
+$("symbolGroup").onchange=()=>renderSymbols(page());
+function renderSymbols(p) {
+  $("navSample").replaceChildren(navSymbol(p));
+  symbolGrid($("navIcons"),$("symbolGroup").value,p.navIcon,icon(p.type,false),"Default icon",key=>edit(()=>{
+    if(key) page().navIcon=key; else delete page().navIcon;
+  }));
+}
+function symbolGrid(grid,group,current,fallback,defaultLabel,select) {
+  if(grid.dataset.group!==group) {
+    grid.dataset.group=group;
+    grid.replaceChildren();
+    grid.scrollTop=0;
+    for(const key of ["",...Object.keys(config.navIcons)]) {
+      if(key && group && symbolGroup(key)!==group) continue;
+      const b=button(grid,"",()=>select(key));
+      b.type="button";
+      b.title=key||defaultLabel;
+      b.dataset.symbol=key;
+      b.setAttribute("aria-label",b.title);
+      b.append(navSymbol({type:"Dock",navIcon:key}));
+    }
+  }
+  grid.firstElementChild.replaceChildren(fallback);
+  for(const b of grid.children) {
+    const selected=String((current||"")===b.dataset.symbol);
+    if(b.getAttribute("aria-pressed")!==selected) b.setAttribute("aria-pressed",selected);
+  }
+}
+function showRange(input) {
+  input.style.setProperty("--level",input.value+"%");
+  input.setAttribute("aria-valuetext",input.value+"%");
+}
+for(const slider of document.querySelectorAll('input[type="range"]')) {
+  slider.addEventListener("input",()=>showRange(slider));
+}
+const framed=new Set(["Media","Time","Date","Open Clock","Now playing","Open Music"]);
+function paintFrame(b,t) {
+  if(!b || !framed.has(t.action)) return;
+  const radius=t.radius??(t.action==="Time"?0:12);
+  const width=t.border??0;
+  const color=t.borderColor??"#ffffff";
+  positionBox(b,t);
+  b.style.setProperty("--digit-scale",1-radius*.0059);
+  b.style.border=width+"px solid "+color;
+}
+$("musicFace").onchange=e=>edit(()=>{ tile().musicFace=e.target.value; });
+function frameControls(t) {
+  $("musicFaceRow").hidden=!["Now playing","Open Music"].includes(t.action);
+  $("musicFace").value=t.musicFace||"cover";
+  $("frameControls").hidden=!framed.has(t.action);
+  if($("frameControls").hidden) return;
+  $("radius").value=2*(t.radius??(t.action==="Time"?0:12));
+  $("border").value=Math.round((t.border??0)*100/12);
+  $("borderColor").value=$("borderHex").value=t.borderColor??"#ffffff";
+  frameReadout();
+}
+function frameReadout() {
+  $("roundValue").textContent=$("radius").value+"%";
+  $("borderValue").textContent=$("border").value+"%";
+  showRange($("radius"));
+  showRange($("border"));
+}
+function previewFrame(changes) {
+  frameReadout();
+  const b=document.querySelector(".tile.selected");
+  if(b) paintFrame(b,{...tile(),...changes});
+}
+function commitFrame(changes) {
+  recordEdit();
+  Object.assign(tile(),{radius:+$("radius").value/2},changes);
+  frameControls(tile());
+  paintFrame(document.querySelector(".tile.selected"),tile());
+  $("undo").disabled=false;
+  $("redo").disabled=true;
+  updateStatus();
+}
+for(const k of ["radius","border"]) {
+  const setting=()=>({[k]:$(k).valueAsNumber*(k==="radius"?50:12)/100});
+  $(k).oninput=()=>previewFrame(setting());
+  $(k).onchange=()=>commitFrame(setting());
+}
+picker("borderColor","borderHex",color=>previewFrame({borderColor:color}),color=>commitFrame({borderColor:color}));
+$("frameReset").onclick=()=>edit(()=>{
+  for(const k of ["radius","border","borderColor"]) delete tile()[k];
+});
 function render() {
+  renderSymbols(page());
   clearInterval(clockTimer);
   editingClockColor=false;
   $("clockSettings").hidden=page().type!=="Clock" && tile()?.action!=="Time";
@@ -850,7 +998,7 @@ function render() {
   for (const id of ["pages","nav","canvas"]) $(id).replaceChildren();
   deck.pages.forEach((item,i) => {
     const b = button($("pages"),"",() => select(i));
-    b.append(icon(item.type),element("span","",item.name));
+    b.append(navSymbol(item),element("span","",item.name));
     b.title=item.name+(item.visible?"":" (hidden)");
     b.setAttribute("aria-current",i===index?"page":"false");
     const tag = document.createElement("small");
@@ -861,7 +1009,7 @@ function render() {
     if (i === index) b.className = "current";
     if(item.visible) {
       const nav=button($("nav"),"",()=>select(i));
-      nav.append(icon(item.type),element("span","",item.name));
+      nav.append(navSymbol(item),element("span","",item.name));
       nav.className=b.className;
       nav.title=item.name;
     }
@@ -902,6 +1050,8 @@ function render() {
       b.setAttribute("aria-label",t.label || t.action);
       b.className = "tile"+(selected === i ? " selected" : "");
       positionBox(b,t);
+      b.frameData=t;
+      if(framed.has(t.action)) paintFrame(b,t);
       enableGeometry(b,t,i);
       if(!t.action) {
         b.classList.add("placeholder");
@@ -926,6 +1076,11 @@ function render() {
       b.prepend(val);
       if(["Open Music","Now playing"].includes(t.action)) {
         b.classList.add("albumTile");
+        if(t.musicFace==="case" || t.musicFace==="vinyl") {
+          b.dataset.face=t.musicFace;
+          b.append(element("span","disc"));
+          if(t.musicFace==="vinyl") b.append(element("span","trackInfo","Artist\nTrack title\n0:42 / 3:30"));
+        }
         val.remove();
         b.querySelector(".tileLabel").remove();
         b.title="Tap to play or pause. Swipe left for next, right for previous." +
@@ -963,6 +1118,7 @@ function render() {
     if (tile()) {
       $("presetRow").hidden = !tile().action.startsWith("Monitor: ");
       $("preset").value = tile().action;
+      frameControls(tile());
       $("adjustCrop").hidden=tile().action!=="Media";
       $("adjustCrop").onclick=()=>openCrop(document.querySelector(".tile.selected"));
       $("manageMedia").hidden = !["Media","Media library"].includes(tile().action);
@@ -992,7 +1148,7 @@ function updateStatus() {
   $("status").textContent=dirty()?"Unsaved changes":"Saved on PC";
 }
 function replace(data) {
-  edit(() => { deck = structuredClone(data); index = 0; selected = -1; });
+  edit(() => { deck = identifyWidgets(structuredClone(data)); index = 0; selected = -1; });
 }
 function addGrid() { if(document.body.classList.contains("expanded")) $("expand").click(); addPage(false); }
 $("add").onclick = addGrid;
@@ -1029,6 +1185,7 @@ $("undo").onclick = () => restore(past,future);
 $("redo").onclick = () => restore(future,past);
 function displayBrightness(value) {
   $("wallLevel").value=value;
+  showRange($("wallLevel"));
   $("wallPercent").textContent=value+"%";
   $("wall").style.setProperty("--dim",(100-value)+"%");
 }
@@ -1076,7 +1233,7 @@ window.onbeforeunload = e => { if (deck && dirty()) { e.preventDefault(); e.retu
 request().then(data => {
   config = data;
   for(const name of data.faces) $("clockFace").add(new Option(name,name));
-  deck = data.layout;
+  deck = identifyWidgets(data.layout);
   saved = JSON.stringify(deck);
   for(const action of data.groups.Monitor.filter(a=>a.startsWith("Monitor: ")))
     $("preset").add(new Option(titleOf(action),action));
@@ -1111,6 +1268,62 @@ function filterApps() {
   }
   if (!list.childElementCount) list.textContent = "No matches. Enter the application path below.";
 }
+let draftIcon="", picked="", editingShortcut="";
+$("shortcutGroup").replaceChildren(...Array.from($("symbolGroup").options,o=>o.cloneNode(true)));
+function draftTarget() {
+  return $("appKind").value==="website" ? $("websiteUrl").value.trim() : "";
+}
+function shortcutSample(key,target) {
+  const automatic=automaticIcon(target);
+  return navSymbol({type:/^https?:/i.test(target)?"Browser":"Dock",navIcon:key||automatic});
+}
+function showDraftIcon() {
+  $("shortcutSample").replaceChildren(shortcutSample(draftIcon,draftTarget()));
+  $("shortcutValue").textContent=draftIcon || automaticIcon(draftTarget()) || "Automatic";
+}
+function renderShortcutPicker() {
+  const target=editingShortcut ? config.added[editingShortcut] : draftTarget();
+  $("pickedIcon").textContent=picked || "Automatic";
+  symbolGrid($("shortcutIcons"),$("shortcutGroup").value,picked,shortcutSample("",target),"Automatic",key=>{
+    picked=key;
+    renderShortcutPicker();
+  });
+}
+function pickShortcutIcon(name="") {
+  editingShortcut=name;
+  picked=name ? (Object.hasOwn(config.shortcutIcons,name)?config.shortcutIcons[name]:"") : draftIcon;
+  $("pickerTitle").textContent=name ? "Icon for "+name : "Shortcut icon";
+  const target=name ? config.added[name] : draftTarget();
+  $("shortcutGroup").value=picked ? symbolGroup(picked) :
+    (/^https?:/i.test(target)||(!name && $("appKind").value==="website")?"sites":"");
+  renderShortcutPicker();
+  $("shortcutPicker").showModal();
+  $("shortcutIcons").querySelector('[aria-pressed="true"]')?.scrollIntoView({block:"nearest"});
+}
+$("chooseIcon").onclick=()=>pickShortcutIcon();
+$("websiteUrl").oninput=showDraftIcon;
+$("shortcutGroup").onchange=renderShortcutPicker;
+$("cancelIcon").onclick=()=>$("shortcutPicker").close();
+$("applyIcon").onclick=async()=>{
+  const name=editingShortcut, key=picked;
+  if(!name) {
+    draftIcon=key;
+    showDraftIcon();
+    $("shortcutPicker").close();
+    return;
+  }
+  $("applyIcon").disabled=true;
+  try {
+    config.added=await request({op:"icon",name,icon:key},false,"/applications");
+    if(key) config.shortcutIcons={...config.shortcutIcons,[name]:key};
+    else delete config.shortcutIcons[name];
+    $("shortcutPicker").close();
+    renderApps();
+    render();
+    appStatus("Updated the icon for "+name+".");
+  } catch(e) { $("pickedIcon").textContent=e.message; }
+  finally { $("applyIcon").disabled=false; }
+};
 function renderApps() {
   $("registered").replaceChildren();
   for (const [name,target] of Object.entries(config.added)) {
@@ -1119,12 +1332,15 @@ function renderApps() {
     const label = document.createElement("strong");
     label.textContent = name;
     label.title = target;
-    row.append(label);
+    row.append(icon(name),label);
+    const change=button(row,"Icon",()=>pickShortcutIcon(name));
+    change.setAttribute("aria-label","Change icon for "+name);
     button(row,"Remove",async () => {
       if (deck.pages.some(p => p.dock?.includes(name) || p.tiles.some(t => t.action === name)))
         return appStatus("Remove this app’s tiles and save your layout first.",true);
       try {
         config.added = await request({op:"remove",name},false,"/applications");
+        delete config.shortcutIcons[name];
         renderApps();
         render();
         appStatus(name+" removed from ZweiScreen.");
@@ -1136,6 +1352,8 @@ function renderApps() {
 $("manageApps").onclick = async () => {
   if (!config) return;
   $("appForm").reset();
+  draftIcon="";
+  setShortcutType();
   $("applications").showModal();
   $("appSearch").focus();
   appStatus("");
@@ -1148,12 +1366,29 @@ $("manageApps").onclick = async () => {
 };
 $("closeApps").onclick = () => $("applications").close();
 $("appSearch").oninput = filterApps;
+function setShortcutType() {
+  showDraftIcon();
+  const web = $("appKind").value === "website";
+  $("appFields").hidden = web;
+  $("appPath").disabled = web;
+  $("websiteField").hidden = !web;
+  $("websiteUrl").disabled = !web;
+  $("targetHint").textContent = web ? "Opens in your default browser" : "No command-line arguments";
+  appStatus("");
+}
+$("appKind").onchange = () => {
+  setShortcutType();
+  $($("websiteUrl").disabled ? "appSearch" : "websiteUrl").focus();
+};
 $("appForm").onsubmit = async e => {
   e.preventDefault();
-  const name = $("appName").value.trim(), target = $("appPath").value.trim();
+  const kind = $("appKind").value;
+  const name = $("appName").value.trim(), target = $(kind==="website"?"websiteUrl":"appPath").value.trim();
   $("register").disabled = true;
   try {
-    config.added = await request({op:"add", name, target},false,"/applications");
+    const key=draftIcon;
+    config.added = await request({op:"add", name, target, kind, icon:key},false,"/applications");
+    if(key) config.shortcutIcons={...config.shortcutIcons,[name]:key};
     renderApps();
     render();
     $("applications").close();
@@ -1287,7 +1522,7 @@ async function previewMedia(button) {
   else preview.alt="";
   preview.onerror=()=>preview.remove();
   preview.src="/preview/"+stagedMedia.id+(video?"#t=0.01":"");
-  const crop=deck.mediaCrops?.[stagedMedia.id];
+  const crop=button.frameData.crops?.[stagedMedia.id];
   if(crop && !crop.reset) applyCrop(preview,crop);
   button.querySelector(".tileContent").prepend(preview);
 }
@@ -1392,13 +1627,15 @@ function openCrop(node) {
   frame.style.aspectRatio=String(ratio);
   frame.style.width="min(100%, "+ratio*46+"dvh)";
   frame.replaceChildren(view);
-  const initial=deck.mediaCrops?.[id];
+  const widget=node.frameData;
+  const initial=widget.crops?.[id];
   const center={x:.5,y:.5,zoom:1};
   let draft=initial && !initial.reset ? {...initial} : null;
   function draw() {
     const crop=draft??center;
-    $("cropZoom").value=crop.zoom;
-    $("cropAmount").textContent=Math.round(crop.zoom*100)+"%";
+    $("cropZoom").value=Math.round((crop.zoom-1)*25);
+    showRange($("cropZoom"));
+    $("cropAmount").textContent=$("cropZoom").value+"%";
     applyCrop(view,crop);
     if(!draft && node.classList.contains("fitMedia")) view.style.objectFit="contain";
   }
@@ -1427,14 +1664,14 @@ function openCrop(node) {
     };
   };
   frame.onlostpointercapture=()=>frame.onpointermove=null;
-  $("cropZoom").oninput=e=>adjust(0,0,e.target.valueAsNumber);
+  $("cropZoom").oninput=e=>adjust(0,0,1+e.target.valueAsNumber/25);
   $("cropReset").onclick=()=>{draft=null;draw();};
   $("cropCancel").onclick=()=>dialog.close();
   $("cropApply").onclick=()=>{
     dialog.close();
     edit(()=>{
-      deck.mediaCrops??={};
-      deck.mediaCrops[id]={...(draft??{reset:true}),revision:crypto.randomUUID().replaceAll("-","")};
+      widget.crops??={};
+      widget.crops[id]={...(draft??{reset:true}),revision:crypto.randomUUID().replaceAll("-","")};
     });
   };
   dialog.onclose=()=>frame.replaceChildren();

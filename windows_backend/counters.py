@@ -202,7 +202,8 @@ class Processes:
             self.last, self.previous, self.sampled = ticks, current, now
             return self.cached
 
-    def end(self, group, targets):
+    def end(self, group, targets, *, force=False):
+        # Windows already uses TerminateProcess for both actions.
         keys = set()
         for target in targets:
             pid, start = map(int, target.split(":"))
