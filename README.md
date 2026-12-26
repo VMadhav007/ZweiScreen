@@ -32,6 +32,7 @@ Swipe up or down inside a music, Date or Time widget to change its face. A **2 �
 Tap to play or pause. Swipe left for next or right for previous. Hold **Open Music** to enter the player. Use **Widget frame** to set the border and roundness. At 100%, squares become circles and rectangles have straight sides and semicircular ends.
 
 ## Installation
+
 ### Windows quick setup
 
 On Windows 10 or 11 x64, open **PowerShell** from Start as a normal user. [Review the script](https://github.com/VMadhav007/ZweiScreen/blob/main/setup.ps1), then paste this line and press Enter.
@@ -46,6 +47,21 @@ irm https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.ps1 | iex
 
 Rerun to update this installation. Close any manual bridge first. If you installed elsewhere, [remove its startup entry](https://github.com/VMadhav007/ZweiScreen/blob/main/docs/windows.md#first-run) before switching. Setup uses `%LOCALAPPDATA%\ZweiScreen` and keeps your settings and pairing. If winget is unavailable, use the [manual setup guide](docs/windows.md#1-download-both-parts).
 
+### Linux quick setup
+
+On **Ubuntu 24.04 or Debian 12** with a systemd desktop, open Terminal (**Ctrl+Alt+T** on Ubuntu). [Review the script](https://github.com/VMadhav007/ZweiScreen/blob/main/setup.sh), then paste this command as your regular user and press Enter.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.sh | bash
+```
+
+1. Type **Y** and press Enter to install missing packages, including ADB. Enter your Linux password if asked. Nothing appears as you type. Setup checks the SHA-256 checksum of each release file it downloads.
+2. On Android 10 or newer, tap **Settings → About phone → Build number** seven times. Enable **USB debugging** in **Developer options**. Choose **Y** to install the app, connect one unlocked phone by USB and accept the debugging prompt.
+3. Choose **Y** to start at sign-in or **N** to keep the bridge running in this terminal. Open ZweiScreen on your phone. The [editor](http://127.0.0.1:8766/) opens on your PC. Once the phone shows PC readings, unplug USB to try Wi-Fi on the same trusted network.
+
+Rerun the command to update or repair the installation in `~/.local/share/ZweiScreen`. Settings and pairing are kept. Stop any manual bridge first. If you installed in another folder, run `python3 startup.py --remove` there first. If Terminal says `curl: command not found`, run `sudo apt update && sudo apt install curl` and retry.
+
+### Manual installation
 
 Choose the guide for your computer. Each starts with the downloads and walks through phone setup, USB pairing, Wi-Fi, troubleshooting and removal.
 
