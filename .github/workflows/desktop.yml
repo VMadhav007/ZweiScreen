@@ -25,3 +25,13 @@ jobs:
         run: python -m pip install cryptography Pillow PyYAML psutil
       - run: node --check editor.js
       - run: python -m unittest discover -s tests -v
+      - name: Verify Windows setup against the published release
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $script = Get-Content -Raw setup.ps1
+          [void][scriptblock]::Create($script)
+          $marker = 'if (!(Has-Python))'
+          if (!$script.Contains($marker)) { throw 'Setup smoke test needs updating' }
+          $probe = '$null = Download-Verified "ZweiScreen-$version.apk"; Write-Host "Verified both assets"; return'
+          & ([scriptblock]::Create($script.Replace($marker, "$probe`n$marker")))

@@ -1,4 +1,18 @@
 # Install ZweiScreen on Windows
+### Windows quick setup
+
+On Windows 10 or 11 x64, open **PowerShell** from Start as a normal user. [Review the script](https://github.com/VMadhav007/ZweiScreen/blob/main/setup.ps1), then paste this line and press Enter.
+
+```powershell
+irm https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.ps1 | iex
+```
+
+1. Type **Y** when asked to install missing tools. Setup downloads the latest published bridge and checks its SHA-256 checksum.
+2. On Android 10+, tap **Settings → About phone → Build number** seven times. Enable **USB debugging** in **Developer options**. Connect one unlocked phone by USB and accept the debugging prompt. Choose **Y** to install the phone app.
+3. Choose **Y** for automatic startup and the [editor](http://127.0.0.1:8766/) will open. Choose **N** to run manually, keep PowerShell open and open the editor yourself. Open ZweiScreen on the phone. After USB pairing, unplug to use the same trusted Wi-Fi network.
+
+Rerun to update this installation. Close any manual bridge first. If you installed elsewhere, [remove its startup entry](https://github.com/VMadhav007/ZweiScreen/blob/main/docs/windows.md#first-run) before switching. Setup uses `%LOCALAPPDATA%\ZweiScreen` and keeps your settings and pairing. If winget is unavailable, use the manual steps below.
+
 
 Use a 64-bit Windows 11 PC or Windows 10 22H2, an Android 10 or newer phone, and a USB cable that carries data. You need internet access during installation. Allow about 15 minutes. The **bridge** is the program that connects your phone to your PC.
 
