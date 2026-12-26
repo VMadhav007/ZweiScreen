@@ -17,6 +17,20 @@ fun JSONObject.rows(k: String) =
 
 class BridgeError(val status: Int, message: String) : IOException(message)
 
+// Per polling loop. Only reuse immutable feed data, never command or layout responses.
+internal class FeedDecoder {
+    private var previous: String? = null
+    private var parsed: JSONObject? = null
+
+    fun decode(body: String): JSONObject {
+        if (body == previous) return checkNotNull(parsed)
+        val data = JSONObject(body)
+        previous = body.takeIf { it.length <= 128 * 1024 }
+        parsed = if (previous == null) null else data
+        return data
+    }
+}
+
 class Bridge(port: Int = 8765) {
     private val host = "127.0.0.1:$port"
 
@@ -49,6 +63,12 @@ class Bridge(port: Int = 8765) {
     }
 
     suspend fun get(path: String, fields: List<Pair<String, String>>? = null): JSONObject =
+        query(path, fields, null)
+
+    internal suspend fun poll(path: String, decoder: FeedDecoder): JSONObject =
+        query(path, null, decoder)
+
+    private suspend fun query(path: String, fields: List<Pair<String, String>>?, decoder: FeedDecoder?) =
         execute(request(path, fields),
             when {
                     path.startsWith("/refresh?") -> 22000L
@@ -56,10 +76,10 @@ class Bridge(port: Int = 8765) {
                     path == "/mouse" -> 3500L
                     fields != null && path in listOf("/monitor", "/devices") -> 50000L
                     else -> 9000L
-                }
+                }, decoder
         )
 
-    private suspend fun execute(request: Request, ms: Long): JSONObject =
+    private suspend fun execute(request: Request, ms: Long, decoder: FeedDecoder?): JSONObject =
         suspendCancellableCoroutine { cont ->
             val call = Transport.client.newCall(request)
             call.timeout().timeout(ms, TimeUnit.MILLISECONDS)
@@ -86,7 +106,7 @@ class Bridge(port: Int = 8765) {
                                             runCatching { JSONObject(body).getString("error") }
                                                 .getOrDefault("Desktop error ${it.code}"),
                                         )
-                                    JSONObject(body)
+                                    decoder?.decode(body) ?: JSONObject(body)
                                 }
                             cont.resume(data)
                         } catch (e: Exception) {

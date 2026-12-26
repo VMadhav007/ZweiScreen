@@ -226,6 +226,32 @@ fun Library(kind: String, selection: String = kind, close: () -> Unit) {
                     busy = false
                 }
         }
+    @Composable
+    fun ConfirmRemoval() {
+        Txt("Delete the ZweiScreen copy of " + name(remove) + "?", 14, C.danger, lines = 2)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Key("Delete") {
+                val id = remove
+                val next = list - id
+                vm.save(
+                    "${kind}Items" to next.joinToString("|"),
+                    kind to
+                        if (id != selected) selected
+                        else if (bg) "" else next.firstOrNull().orEmpty(),
+                )
+                val other = if (bg) "media" else "background"
+                if (id !in files(p, other))
+                    scope.launch(Dispatchers.IO) { File(artDir(ctx), id).delete() }
+                remove = ""
+            }
+            Key("Cancel") { remove = "" }
+        }
+    }
+    // Keep the confirmation in the immersive activity, without a second dimmed window.
+    if (!bg && remove.isNotEmpty()) {
+        Sheet("Delete media?", { remove = "" }) { ConfirmRemoval() }
+        return
+    }
     Sheet(if (bg) "Background" else if (selection != kind) "Choose widget media" else "Media library", { if (!busy) close() }) {
         Row(M.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Key(if (busy) "Working…" else if (bg) "Add art" else "Add media",
@@ -282,27 +308,10 @@ fun Library(kind: String, selection: String = kind, close: () -> Unit) {
             }
         }
     }
-    if (remove.isNotEmpty()) {
+    if (bg && remove.isNotEmpty()) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { remove = "" }) {
             Column(M.frame(C.panel, C.edge).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            Txt("Delete the ZweiScreen copy of " + name(remove) + "?", 14, C.danger, lines = 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Key("Delete") {
-                    val id = remove
-                    val next = list - id
-                    vm.save(
-                        "${kind}Items" to next.joinToString("|"),
-                        kind to
-                            if (id != selected) selected
-                            else if (bg) "" else next.firstOrNull().orEmpty(),
-                    )
-                    val other = if (bg) "media" else "background"
-                    if (id !in files(p, other))
-                        scope.launch(Dispatchers.IO) { File(artDir(ctx), id).delete() }
-                    remove = ""
-                }
-                Key("Cancel") { remove = "" }
-            }
+                ConfirmRemoval()
             }
         }
     }
@@ -545,8 +554,7 @@ internal fun MediaTile(widget: DeckTile, fit: Boolean, open: () -> Unit) {
 }
 
 @Composable
-fun Media(full: Boolean, expand: (Boolean) -> Unit) {
-    var sheet by remember { mutableStateOf(false) }
+fun Media(full: Boolean, expand: (Boolean) -> Unit, sheet: Boolean, openLibrary: () -> Unit) {
     val list = files(Pref.current, "media")
     val amount by
         animateFloatAsState(
@@ -575,7 +583,7 @@ fun Media(full: Boolean, expand: (Boolean) -> Unit) {
                     M.align(Alignment.BottomCenter).fillMaxWidth().padding(14.dp),
                     Arrangement.SpaceBetween,
                 ) {
-                    Key("Media library", "folder", only = true) { sheet = true }
+                    Key("Media library", "folder", only = true, click = openLibrary)
                     Key("Fullscreen", "maximize", enabled = list.isNotEmpty(), only = true) {
                         expand(true)
                     }
@@ -583,7 +591,6 @@ fun Media(full: Boolean, expand: (Boolean) -> Unit) {
             }
         }
     }
-    if (sheet) Library("media") { sheet = false }
 }
 
 // Position is a fraction of the available overflow, so the same crop adapts to another frame.

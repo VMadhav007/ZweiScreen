@@ -63,6 +63,8 @@ fun Home(active: Boolean) {
     }
 }
 
+internal fun settledFullscreen(full: Int, kind: Int) = if (full == kind) full else -1
+
 @Composable
 private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
     val loading = remember { mutableStateOf("") }
@@ -79,27 +81,22 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
     var sheet by remember { mutableStateOf("") }
     var widgetSelection by remember { mutableStateOf("media") }
     var shown by rememberSaveable { mutableStateOf(true) }
-    var full by rememberSaveable { mutableIntStateOf(-1) }
+    var full by rememberSaveable { mutableIntStateOf(if (pages.first().kind == 2) 2 else -1) }
     fun isFace(position: Int) = kindAt(position) == 2 &&
         (position != destination || clockTab(shortcut) == 0)
-    // Only a tap, bottom swipe or Back should reveal navigation on a clock face.
-    var clockDock by remember(pager.settledPage) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     fun clockSettings() {
-        clockDock = false
         full = 2
         sheet = "clock"
         haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
     }
-    val visible = shown && full < 0 && (!isFace(pager.settledPage) || clockDock)
+    val visible = shown && full < 0
     fun reveal() {
-        clockDock = isFace(pager.currentPage)
         full = -1
         shown = true
     }
     fun expand(on: Boolean) {
         if (on) {
-            clockDock = false
             full = kindAt(pager.currentPage)
         } else reveal()
     }
@@ -117,8 +114,8 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
         if (pager.settledPage != destination)
             destination = -1
         val kind = kindAt(pager.settledPage)
-        if (isFace(pager.settledPage)) full = 2
-        else if (full != kind) full = -1
+        // Entering Clock keeps the dock as the user left it.
+        full = settledFullscreen(full, kind)
     }
     BackHandler(destination >= 0) {
         destination = -1
@@ -157,8 +154,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                                 )
                         )
                         .graphicsLayer {
-                            // The clock fills the viewport even while the next page is still settling.
-                            if (face && (!clockDock || position != pager.settledPage)) return@graphicsLayer
+                            if (face && !visible) return@graphicsLayer
                             val t = progress.value
                             if (index == 6) {
                                 // Keep the full grid measured once, centered above the moving dock.
@@ -215,7 +211,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                                 }
                             }
                         }
-                        3 -> Media(expanded, ::expand)
+                        3 -> Media(expanded, ::expand, sheet == "media") { sheet = "media" }
                         4 -> Monitor()
                         5 -> Metrics()
                         else -> WidgetGrid(page.tiles, ::open) { widget ->
@@ -262,16 +258,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 .widthIn(max = 528.dp)
                 .fillMaxWidth()
                 .graphicsLayer {
-                    // Move the dock away with the swipe instead of shrinking the incoming face.
-                    val incoming = pages.indices.firstOrNull {
-                        it != pager.settledPage && isFace(it) && abs(pager.getOffsetDistanceInPages(it)) < 1f
-                    }
-                    val amount = when {
-                        !clockDock && isFace(pager.settledPage) -> 0f
-                        incoming != null -> minOf(progress.value, abs(pager.getOffsetDistanceInPages(incoming)))
-                        else -> progress.value
-                    }
-                    translationY = (1 - amount) * (size.height + 12.dp.toPx())
+                    translationY = (1 - progress.value) * (size.height + 12.dp.toPx())
                 }
                 .then(if (visible) swipe else M)
                 .then(if (C.style == AppTheme.Aura || C.style == AppTheme.Glow) {

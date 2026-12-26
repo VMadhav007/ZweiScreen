@@ -17,10 +17,12 @@ class FilesShortcutTest(unittest.TestCase):
         command = zweiscreen.apps["Files"]
         if not command:
             self.skipTest("No desktop opener installed")
-        with patch("zweiscreen.subprocess.run") as run:
+        with patch("zweiscreen.subprocess.run") as run, patch("zweiscreen.subprocess.Popen") as popen:
             zweiscreen.Panel.do_POST(request)
         request.respond.assert_called_once()
         self.assertEqual(request.respond.call_args.args[0], 200)
+        popen.assert_not_called()
+        run.assert_called_once()
         self.assertIn(run.call_args.args[0], [
             ["gio", "open", str(Path.home())], ["xdg-open", str(Path.home())]
         ])

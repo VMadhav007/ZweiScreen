@@ -12,6 +12,8 @@ import java.util.Locale
 import kotlin.math.*
 import kotlinx.coroutines.*
 import okhttp3.Request
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 fun elapsed(ms: Long) = String.format(Locale.US, "%02d:%02d", ms / 60000, ms / 1000 % 60)
 
@@ -25,17 +27,34 @@ fun Reading.position(): Long {
         .coerceIn(0, max(1, data.optLong("length") / 1000))
 }
 
+// The grid, Music and Cover lyric style can show the same art. Retain one
+// decoded bitmap weakly so Android can reclaim it as soon as memory is needed.
+internal class CoverCache {
+    private val lock = Mutex()
+    private var key = ""
+    private var image: java.lang.ref.WeakReference<ImageBitmap>? = null
+
+    suspend fun load(url: String, decode: () -> ImageBitmap?): ImageBitmap? = lock.withLock {
+        if (key == url) image?.get()?.let { return@withLock it }
+        decode()?.also {
+            key = url
+            image = java.lang.ref.WeakReference(it)
+        }
+    }
+}
+
 @Composable
 internal fun Cover(url: String, m: Modifier) {
     val thumbnail = url.startsWith("data:image/jpeg;base64,") && url.length <= 100_000
     if (!thumbnail && !url.startsWith("https://")) return
     val active = Active.current
+    val covers = VM.current.covers
     var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(url, active) {
         if (active && image == null) {
             image =
                 withContext(Dispatchers.IO) {
-                    runCatching {
+                    covers.load(url) { runCatching {
                         val bytes =
                             if (thumbnail) {
                                 android.util.Base64.decode(url.substringAfter(','), android.util.Base64.DEFAULT)
@@ -70,7 +89,7 @@ internal fun Cover(url: String, m: Modifier) {
                             )
                             ?.asImageBitmap()
                         }
-                        .getOrNull()
+                        .getOrNull() }
                 }
         }
     }
@@ -104,21 +123,18 @@ fun Music(full: Boolean, expand: (Boolean) -> Unit) {
     }
 
     if (full) {
-        Lyrics(reading, problem)
+        Lyrics(reading, problem) { action ->
+            val capability = when (action) {
+                "Previous" -> "previous"
+                "Next" -> "next"
+                else -> "toggle"
+            }
+            if (!vm.busy && d.optBoolean(capability)) send(action)
+        }
         return
     }
-    val active = Active.current
-    val pos by
-        produceState(reading.position(), reading, active, playing) {
-            value = reading.position()
-            while (active && playing) {
-                delay(500)
-                value = reading.position()
-            }
-        }
     val enabled = d.optBoolean("seek") && !vm.busy
     val surface = hardware
-    val time = preview ?: pos
     Box(M.fillMaxSize().padding(20.dp, 16.dp, 20.dp, 34.dp), Alignment.Center) {
         Column(
             M.widthIn(max = 580.dp)
@@ -174,26 +190,8 @@ fun Music(full: Boolean, expand: (Boolean) -> Unit) {
                         }
                         Cover(d.s("art"), M.size(44.dp))
                     }
-                    CompositionLocalProvider(Theme provides surface) {
-                        Slider(
-                            "Playback position",
-                            time.toFloat() / length,
-                            enabled,
-                            M.fillMaxWidth(),
-                            { f -> preview = f?.let { (it * length).toLong() } },
-                            tape = true,
-                        ) {
-                            seek((it * length).toLong())
-                        }
-                    }
-                    Row(
-                        M.fillMaxWidth(),
-                        Arrangement.SpaceBetween,
-                        Alignment.CenterVertically,
-                    ) {
-                        Txt(elapsed(time), 30, surface.text, pixel)
-                        if (length > 1) Txt(elapsed(length), 11, surface.muted, mono)
-                    }
+                    PlaybackProgress(reading, playing, length, preview, enabled, surface,
+                        { preview = it }, ::seek)
                 }
             }
             Box(M.fillMaxWidth().height(7.dp).padding(horizontal = 16.dp)) {
@@ -243,5 +241,43 @@ fun Music(full: Boolean, expand: (Boolean) -> Unit) {
                 }
             }
         }
+    }
+}
+
+
+// Only the slider and timestamps depend on the half-second playback tick.
+@Composable
+private fun PlaybackProgress(reading: Reading, playing: Boolean, length: Long, preview: Long?,
+                             enabled: Boolean, surface: Palette, onPreview: (Long?) -> Unit,
+                             seek: (Long) -> Unit) {
+    val active = Active.current
+    val pos by
+        produceState(reading.position(), reading, active, playing) {
+            value = reading.position()
+            while (active && playing) {
+                delay(500)
+                value = reading.position()
+            }
+        }
+    val time = preview ?: pos
+    CompositionLocalProvider(Theme provides surface) {
+        Slider(
+            "Playback position",
+            time.toFloat() / length,
+            enabled,
+            M.fillMaxWidth(),
+            { f -> onPreview(f?.let { (it * length).toLong() }) },
+            tape = true,
+        ) {
+            seek((it * length).toLong())
+        }
+    }
+    Row(
+        M.fillMaxWidth(),
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically,
+    ) {
+        Txt(elapsed(time), 30, surface.text, pixel)
+        if (length > 1) Txt(elapsed(length), 11, surface.muted, mono)
     }
 }

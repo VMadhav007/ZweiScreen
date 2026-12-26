@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BridgeTest {
+    @Test fun unchangedFeedReusesParsedDataWithoutHidingUpdates() {
+        val decoder = FeedDecoder()
+        val first = decoder.decode("""{"value":1}""")
+        repeat(1000) { assertSame(first, decoder.decode("""{"value":1}""")) }
+        val second = decoder.decode("""{"value":2}""")
+        assertNotSame(first, second)
+        assertEquals(2, second.getInt("value"))
+        assertTrue(runCatching { decoder.decode("invalid") }.isFailure)
+        assertSame(second, decoder.decode("""{"value":2}"""))
+    }
+
     @Test
     fun usbOnly() {
         val r = Bridge().request("/connection")

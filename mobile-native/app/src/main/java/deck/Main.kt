@@ -69,6 +69,8 @@ class Deck(app: Application) : AndroidViewModel(app) {
     private val store = app.store
     val watch = Watch()
     val positions = mutableMapOf<String, Long>()
+    internal var forecast: Forecast? = null
+    internal val covers = CoverCache()
     val settings =
         store.data
             .map { p -> p.asMap().mapKeys { it.key.name }.mapValues { it.value.toString() } }
@@ -277,6 +279,9 @@ class MainActivity : ComponentActivity() {
                 if (rotation != lastRotation) {
                     lastRotation = rotation
                     restoreImmersive()
+                    // The system can finish moving the navigation bar after focus is restored.
+                    window.decorView.removeCallbacks(afterRotation)
+                    window.decorView.postDelayed(afterRotation, 950)
                 }
             }
         }
@@ -289,7 +294,10 @@ class MainActivity : ComponentActivity() {
         object : OrientationEventListener(this) {
             override fun onOrientationChanged(angle: Int) {
                 val side = landscapeSide(angle) ?: return
-                if (requestedOrientation != side) requestedOrientation = side
+                if (requestedOrientation != side) {
+                    enterImmersive()
+                    requestedOrientation = side
+                }
             }
         }
     }
@@ -312,6 +320,7 @@ class MainActivity : ComponentActivity() {
         orientation.disable()
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         window.decorView.removeCallbacks(hideBars)
+        window.decorView.removeCallbacks(afterRotation)
         super.onPause()
     }
 
@@ -328,7 +337,7 @@ class MainActivity : ComponentActivity() {
             // Sticky transient swipes retain the hide flags. Recover if Android clears them.
             if (flags and mask != mask && hasWindowFocus()) {
                 window.decorView.removeCallbacks(hideBars)
-                window.decorView.postDelayed(hideBars, 1200)
+                window.decorView.postOnAnimation(hideBars)
             }
         }
     }
@@ -336,6 +345,8 @@ class MainActivity : ComponentActivity() {
     private val hideBars = Runnable {
         if (hasWindowFocus() && !isFinishing && !isDestroyed) enterImmersive()
     }
+
+    private val afterRotation = Runnable { hideBars.run() }
 
     private fun restoreImmersive() {
         enterImmersive()
@@ -686,6 +697,7 @@ fun feed(path: String, ms: Long, enabled: Boolean = true): Reading {
     val active = Active.current && enabled
     var reading by remember(path, b) { mutableStateOf(Reading()) }
     LaunchedEffect(active, path, b, vm.revision) {
+        val decoder = FeedDecoder()
         var since = ""
         var legacy = false
         while (active && isActive) {
@@ -694,8 +706,12 @@ fun feed(path: String, ms: Long, enabled: Boolean = true): Reading {
                     if (path != "/media") path
                     else if (legacy) "/media"
                     else "/media/events?since=" + android.net.Uri.encode(since)
-                val data = b.get(url)
-                reading = Reading(data)
+                val data = b.poll(url, decoder)
+                // Identical metrics are still samples. Playing media needs a new time anchor.
+                if (data !== reading.data || path == "/metrics" ||
+                    (path == "/media" && data.s("status") == "Playing")) {
+                    reading = Reading(data)
+                }
                 since = data.s("event")
                 if (path != "/media" || legacy || since == "") delay(ms)
             } catch (e: Exception) {
@@ -704,7 +720,9 @@ fun feed(path: String, ms: Long, enabled: Boolean = true): Reading {
                     legacy = true
                     continue
                 }
-                reading = Reading(error = e.message.orEmpty())
+                val message = e.message.orEmpty()
+                if (reading.error != message || reading.data.length() > 0)
+                    reading = Reading(error = message)
                 since = ""
                 delay(3500)
             }

@@ -52,6 +52,10 @@ internal class VersePainter(private val res: Resources, private val mode: VerseM
         strokeJoin = Paint.Join.ROUND
     }
 
+    // One renderer per style. Paint stays at 100px and the canvas handles zoom.
+    private class Metrics(val face: Typeface, val box: Rect, val width: Float)
+    private val measurements = android.util.LruCache<String, Metrics>(96)
+
     private fun measure(s: String, face: Typeface): Float {
         ink.typeface = face
         ink.isFakeBoldText = mode == VerseMode.Space
@@ -61,8 +65,15 @@ internal class VersePainter(private val res: Resources, private val mode: VerseM
             else -> 0f
         }
         ink.textSize = 100f
+        val cached = measurements.get(s)
+        if (cached != null && cached.face === face) {
+            bounds.set(cached.box)
+            return cached.width
+        }
         ink.getTextBounds(s,0,s.length,bounds)
-        return max(1f,ink.measureText(s))
+        val width = max(1f,ink.measureText(s))
+        measurements.put(s, Metrics(face, Rect(bounds), width))
+        return width
     }
 
     // Draw at a common base size to reuse Android's glyph cache through zoom transitions.
@@ -486,6 +497,21 @@ internal class VersePainter(private val res: Resources, private val mode: VerseM
         cachedWords = words
     }
 
+    private class Particle(private val i: Int) {
+        private fun sample(salt: Int): Float {
+            val bits = (i xor salt)*0x45d9f3b
+            return ((bits xor (bits ushr 16)) and 65535)/65536f
+        }
+        private val angle = sample(19)*6.283185f
+        val dx = cos(angle)
+        val dy = sin(angle)
+        val speed = .13f+sample(91)*.32f
+        val offset = sample(73)
+        val radius = .015f+sample(57)*.5f
+        val width = .7f+sample(11)*1.05f
+    }
+    private val particles by lazy { Array(150, ::Particle) }
+
     private fun Canvas.space() {
         if (cachedWords !== words) groupFlights()
         val found = flights.binarySearchBy(current) { it.first }
@@ -505,28 +531,22 @@ internal class VersePainter(private val res: Resources, private val mode: VerseM
             1000f*(drift/duration+(1-drift)*6*phase*(1-phase)/flight)
         val boost = .54f+.46f*min(1f,speed/5)
         val travel = if(motion) max(0f,base+advance) else 0f
-        for(i in 0 until 150) {
-            fun sample(salt: Int): Float {
-                val bits = (i xor salt)*0x45d9f3b
-                return ((bits xor (bits ushr 16)) and 65535)/65536f
-            }
-            val angle = sample(19)*6.283185f
-            val k = .13f+sample(91)*.32f
-            val p = sample(73)-(t*.35f+travel*.55f)*k
+        for (star in particles) {
+            val p = star.offset - (t*.35f+travel*.55f)*star.speed
             val depth = .17f+(p-floor(p))*.83f
-            val r = (.015f+sample(57)*.5f)*max(w,h)/depth
-            val dx = cos(angle)*r
-            val dy = sin(angle)*r
+            val r = star.radius*max(w,h)/depth
+            val dx = star.dx*r
+            val dy = star.dy*r
             val x = w*.5f+dx
             val y = h*.41f+dy
             val edge = min(min(x,w-x),min(y,h-y))
             if(edge <= 0) continue
             val fade = min(1f,(depth-.17f)/.18f)*min(1f,edge/48)
             val opacity = (1-depth)*.69f*boost*fade
-            val width = .7f+sample(11)*1.05f
+            val width = star.width
             if (!motion) drawCircle(x,y,width,brush(0xe7daff,opacity))
             else {
-                val tail = (k*(.35f+.55f*speed)*.026f).coerceIn(.004f,.105f)
+                val tail = (star.speed*(.35f+.55f*speed)*.026f).coerceIn(.004f,.105f)
                 val fraction = tail/(depth+tail)
                 ink.strokeCap = Paint.Cap.ROUND
                 drawLine(x-dx*fraction,y-dy*fraction,x,y,brush(0xe7daff,opacity,width))

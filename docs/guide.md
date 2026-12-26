@@ -19,31 +19,24 @@ sudo apt install python3-gi gir1.2-nm-1.0 python3-pil python3-yaml ddcutil
 systemctl --user restart zweiscreen
 ```
 
-## Desktop compatibility
-
-The bridge detects Windows or Linux at startup and supplies the phone with the available controls. See the [Windows installation and hardware notes](windows.md) for the Windows launcher, permissions, and testing steps. The Linux instructions below still apply to GNOME and DDC/CI. Clock and local media run on Android.
-
 ## Phone and desktop behavior
 
-ZweiScreen opens fullscreen in landscape and keeps the phone screen awake while the app is in the foreground. Swipe left or right to change views. Swipe down on the navigation dock to hide it. Swipe up from the bottom of the app or tap the handle to bring it back. Swipe from the Android system navigation edge to reveal the system buttons temporarily.
+Swipe horizontally between pages. Drag the dock down to hide it, then swipe up from the bottom or tap the grip to bring it back. Open **⋯** to change the theme, city, or wallpaper.
 
-ZweiScreen starts in OLED dark mode. Open the three-dot menu in the navigation dock to switch themes or open **Background settings**. The app remembers your theme. To see the Block theme’s built-in Haze Glow wallpaper, choose **Plain** in **Background settings**. A custom image or video overrides it. Tap **Add art**, select one or more JPG, PNG, GIF, WebP, or MP4 files, then tap a preview to choose your background. Clock opens fullscreen. Tap the face to show or hide navigation.
+| Page | Controls |
+| --- | --- |
+| Dock | Tap a shortcut to run it. Hold Wi-Fi, Bluetooth, or Mute to choose a network, device, or audio output. |
+| Music | Start playback on your PC. Drag the progress slider to seek. Audio stays on the PC. |
+| Lyrics | Swipe left for next or right for previous. Tap the center to play or pause. Swipe vertically for styles. Use Android Back to exit. Edge swipes are reserved for system navigation. |
+| Clock | Swipe vertically for faces, hold for settings, and tap to toggle the dock. Swiping to Clock keeps an open dock visible. |
+| Media | Tap the folder to import files. Swipe vertically to browse, hold to crop, and expand for playback with sound. Deleting a library copy leaves the original file intact. |
+| Metrics | Use the right-hand buttons to switch between readings, processes, and the trackpad. |
 
-Swipe vertically to switch clock faces. Long-press the face to change its color, brightness, time format or seconds display. Choose **Pick color**, drag on the hue strip and color area, then tap **Apply** to save and sync the color with the PC. **Cancel** keeps the previous color. Tap **Done** to return to the fullscreen clock. Stopwatch, Alarm and Pomodoro are available as separate shortcuts in the editor. Enable device notifications for alarm and Pomodoro reminders while ZweiScreen is in the background.
+Use the [editor](editor.md) to add Stopwatch, Alarm, and Pomodoro shortcuts. Allow notifications for background reminders.
 
-Open **Media** in the navigation dock and tap the folder icon to choose from your saved files. Use **Add media** to import one or more files, or **Remove** to delete a file from the library. The compact panel shows a still preview while your wallpaper keeps playing. Tap the fullscreen icon to play animated images or videos, then tap the media or press Android Back to return to the compact panel. Swipe up or down on the preview or fullscreen media to cycle through your library. ZweiScreen remembers the selection.
+### Music on Linux
 
-In **Metrics**, swipe up or down in the panel to switch between PC Metrics, Processes, and Mouse. Use the buttons on the right to switch without scrolling the process list or moving the mouse. Monitor has its own tab after Media.
-
-The App Dock shows three rows at a time. Swipe vertically to reach additional rows. Tap Wi-Fi or Bluetooth to toggle the desktop radio. Long-press Wi-Fi to choose a network, Bluetooth to choose a device, or Mute to choose the desktop’s audio output. You can enter a Wi-Fi password on the phone. Networks with enterprise settings and Bluetooth devices that require pairing confirmation may need a step on the PC. The Wi-Fi and Bluetooth pickers also have a Desktop settings button. Crunchyroll and JioHotstar open in the desktop’s default browser.
-
-Music uses the Linux desktop's MPRIS session through `busctl`. Start playback in a desktop app that exposes MPRIS. Playback stays on the PC. The volume slider controls the default desktop audio output via WirePlumber or PulseAudio when available.
-
-Tap **Lyrics** in Recorder to open the fullscreen view. Swipe up or down to change lyric styles. The app remembers your last choice. Android’s Reduce Motion setting displays synchronized static text. Press Android Back to return to Recorder for playback controls.
-
-Spotify playback is detected through the Linux desktop session without Spotify OAuth. The bridge looks up synchronized lyrics through [LRCLIB](https://lrclib.net/) and stores up to 128 successful lookups in `~/.cache/phonedeck/lyrics-v1` (or the equivalent under `XDG_CACHE_HOME`). Previously matched tracks can use this cache offline. The Linux package `python3-gi` enables immediate MPRIS events. `python3-yaml` enables LRCLIB's native word timings. The optional Linux package `python3-pil` enables palette extraction from Spotify covers.
-
-Processes uses the same RAM calculation as GNOME System Monitor's Memory column on Linux. Compare individual readings by PID in the group details. The group total adds the readings for its members. A dash means a reading is unavailable, and ≥ marks a group with some unavailable readings.
+Playback controls use MPRIS through `busctl`. Volume uses WirePlumber or PulseAudio. The bridge looks up synchronized lyrics on [LRCLIB](https://lrclib.net/) and caches up to 128 matches in `~/.cache/phonedeck/lyrics-v1` or the equivalent under `XDG_CACHE_HOME`.
 
 ## Monitor control
 

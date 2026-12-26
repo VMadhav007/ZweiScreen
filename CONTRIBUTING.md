@@ -4,7 +4,7 @@ ZweiScreen welcomes bug reports, Linux compatibility findings, documentation fix
 
 ## Get a local preview
 
-Follow the [installation steps](README.md#installation) to run the Kotlin client with the desktop bridge. See the [setup guide](docs/guide.md) for USB and desktop requirements.
+Follow the [installation steps](README.md#installation) to run the Kotlin client with the desktop bridge. See the [setup guide](docs/guide.md) for pairing and desktop requirements.
 
 | Area | Where to start |
 | --- | --- |
@@ -15,7 +15,7 @@ Follow the [installation steps](README.md#installation) to run the Kotlin client
 
 ## Report a bug or suggest an idea
 
-Search the [existing issues](https://github.com/VMadhav007/ZweiScreen/issues), then [open an issue](https://github.com/VMadhav007/ZweiScreen/issues/new) with one change or problem. For a bug, include the affected panel, steps to reproduce, and what you expected to see. Add your Android version, Linux distribution and desktop environment. Include the device or monitor model if it matters. Remove passwords, and personal details from logs and screenshots before posting.
+Search the [existing issues](https://github.com/VMadhav007/ZweiScreen/issues), then [open an issue](https://github.com/VMadhav007/ZweiScreen/issues/new) with one change or problem. For a bug, include the affected panel, steps to reproduce, and what you expected to see. Add your Android version, Linux distribution and desktop environment, and whether you used USB or Wi-Fi. Include the device or monitor model if it matters. Remove pairing keys, passwords, and personal details from logs and screenshots before posting.
 
 ## Open a pull request
 

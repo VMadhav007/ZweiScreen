@@ -24,7 +24,7 @@ Swipe vertically or open Clock settings to select World map, Analog, Flip, Secon
 
 ### Lyrics
 
-Tap Lyrics in Music. Swipe up to cycle through Constellation, Space, Pop, Orbit, Aura, Cover and Poster. Swipe down to go back one style. Android Back returns to Music. The last style is saved. Poster pairs Prompt Black with Barlow Condensed SemiBold for connecting words. Cover shows album art. Other modes use synchronized lyrics from the desktop bridge and estimate individual beats for line-only timing. Animation stops while paused or offscreen. The Android renderer uses a smaller glow texture and capped frame rates for older phones.
+Tap Lyrics in Music. Swipe left or right away from the edges to skip tracks, or tap the center to play or pause. Swipe up to cycle through Constellation, Space, Pop, Orbit, Aura, Cover and Poster. Swipe down to go back one style. Android Back returns to Music. The last style is saved. Poster pairs Prompt Black with Barlow Condensed SemiBold for connecting words. Cover shows album art. Other modes use synchronized lyrics from the desktop bridge and estimate individual beats for line-only timing. Animation stops while paused or offscreen. The Android renderer uses a smaller glow texture and capped frame rates for older phones.
 
 Typography Kubeon by Aexcos. World map uses AKONY by Vladimir Klenov. Seconds Ring uses Super Blocky. The bundled font notices are in the app assets.
 

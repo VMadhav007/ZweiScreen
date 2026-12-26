@@ -56,7 +56,7 @@ fun cues(data: JSONObject): List<Cue> =
         .sortedBy { it.at }
 
 @Composable
-fun Lyrics(reading: Reading, problem: String) {
+fun Lyrics(reading: Reading, problem: String, playback: (String) -> Unit) {
     val b = Link.current
     val active = Active.current
     val d = reading.data
@@ -66,18 +66,20 @@ fun Lyrics(reading: Reading, problem: String) {
     LaunchedEffect(track, b, active) {
         if (!active || track == "") return@LaunchedEffect
         val query = "?track=" + android.net.Uri.encode(track)
-        data =
+        if (data.s("status") !in listOf("ready", "instrumental")) data =
             runCatching { b.get("/media/lyrics$query") }
                 .getOrElse {
                     ensureActive()
                     JSONObject().put("status", "offline")
                 }
-        if (d.s("art") != "")
+        if (d.s("art") != "" && palette.length() == 0)
             runCatching { palette = b.get("/media/lyrics/palette$query") }
     }
-    fun color(key: String, fallback: Color) =
-        runCatching { Color(android.graphics.Color.parseColor(palette.s(key))) }
-            .getOrDefault(fallback)
+    @Composable fun color(key: String, fallback: Color) = remember(palette, key) {
+        val value = palette.s(key)
+        if (value.isEmpty()) fallback
+        else runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrDefault(fallback)
+    }
     val accent = color("accent", Color(0xffe10600))
     val secondary = color("secondary", Color(0xffc8920a))
     val status =
@@ -99,5 +101,5 @@ fun Lyrics(reading: Reading, problem: String) {
     val timeline by produceState(VerseTimeline.EMPTY, data) {
         value = withContext(Dispatchers.Default) { VerseTimeline.from(data) }
     }
-    VerseScreen(reading, timeline, status, accent, secondary)
+    VerseScreen(reading, timeline, status, accent, secondary, playback)
 }

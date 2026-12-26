@@ -7,3 +7,17 @@ signing.properties
 local.properties
 *.apk
 *.aab
+
+# Local release diagnostics
+/.release-maps/
+
+# Local archives, credentials and user settings
+*.zip
+*.bak
+*.pem
+*.p12
+*.key
+.env
+.env.*
+/.zweiscreen/
+/backups/

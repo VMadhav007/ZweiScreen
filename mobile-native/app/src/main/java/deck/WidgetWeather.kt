@@ -110,6 +110,8 @@ internal fun CitySettings(close: () -> Unit) {
     }
 }
 
+internal data class Forecast(val location: String, val auto: Boolean, val weather: Weather, val expires: Long)
+
 @Composable
 internal fun widgetWeather(enabled: Boolean): Weather? {
     val prefs = Pref.current
@@ -117,16 +119,28 @@ internal fun widgetWeather(enabled: Boolean): Weather? {
     val saved = prefs["weatherCoords"].orEmpty()
     val auto = prefs["weatherAuto"] == "true"
     val active = enabled && Active.current && saved.isNotEmpty()
-    var weather by remember(saved, auto) { mutableStateOf<Weather?>(null) }
+    val vm = VM.current
+    fun cached() = vm.forecast?.takeIf { it.location == saved && it.auto == auto &&
+        it.expires > android.os.SystemClock.elapsedRealtime() }
+    var weather by remember(saved, auto) { mutableStateOf(cached()?.weather) }
     LaunchedEffect(active, saved, auto) {
         while (active) {
+            // Swiping away and back must not trigger another location fix or HTTP request.
+            val hit = cached()
+            if (hit != null) {
+                weather = hit.weather
+                delay(hit.expires - android.os.SystemClock.elapsedRealtime())
+                continue
+            }
             try {
                 val point = if (auto) nearby(context) else saved
                 if (point == null) weather = null else {
                     val (lat, lon) = point.split(',')
                     val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
                         "&current=temperature_2m,weather_code&daily=sunrise&timezone=auto&forecast_days=1"
-                    weather = weatherData(fetchWeather(url))
+                    val fresh = weatherData(fetchWeather(url))
+                    weather = fresh
+                    vm.forecast = Forecast(saved, auto, fresh, android.os.SystemClock.elapsedRealtime() + 900000L)
                 }
             } catch (e: Exception) { ensureActive() }
             delay(if (weather == null) 60000L else 900000L)

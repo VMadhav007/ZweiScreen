@@ -11,7 +11,7 @@ class ThemeTest {
     }
 
     @Test fun explicitChoiceOverridesOldPreference() {
-        for (removed in listOf("Light", "Pace", "Luna", "Aura", "Glow")) assertEquals(AppTheme.Dark, AppTheme.from(mapOf("theme" to removed)))
+        for (removed in listOf("Light", "Pace", "Luna", "Aura", "Glow", "NothingOS")) assertEquals(AppTheme.Dark, AppTheme.from(mapOf("theme" to removed)))
         for (theme in AppTheme.available) {
             val prefs = mapOf("theme" to theme.name, "light" to "true")
             assertEquals(theme, AppTheme.from(prefs))

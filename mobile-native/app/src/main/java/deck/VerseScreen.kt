@@ -1,7 +1,13 @@
 package deck
 
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.detectTapGestures
+import kotlin.math.abs
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,11 +23,23 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
+// Test the original touch, before touch slop or an inward system swipe moves it.
+internal fun insideLyrics(x: Float, y: Float, width: Int, height: Int,
+                          left: Float, top: Float, right: Float, bottom: Float) =
+    x > left && x < width - right && y > top && y < height - bottom
+
+internal fun lyricSwipe(dx: Float, dy: Float, threshold: Float): String = when {
+    abs(dx) > maxOf(threshold, abs(dy)) -> if (dx < 0) "Next" else "Previous"
+    abs(dy) > maxOf(threshold, abs(dx)) -> if (dy < 0) "StyleUp" else "StyleDown"
+    else -> ""
+}
+
 internal enum class VerseMode { Constellation, Space, Pop, Orbit, Aura, Cover, Poster }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun VerseScreen(reading: Reading, timeline: VerseTimeline, status: String,
-                         accent: Color, secondary: Color) {
+                         accent: Color, secondary: Color, playback: (String) -> Unit) {
     val vm = VM.current
     val prefs = Pref.current
     var mode by rememberSaveable {
@@ -77,15 +95,58 @@ internal fun VerseScreen(reading: Reading, timeline: VerseTimeline, status: Stri
             delay(minOf(wait, interval).coerceAtLeast(12))
         }
     }
+    val transport by rememberUpdatedState(playback)
+    val toggle by rememberUpdatedState(if (playing) "Pause" else "Play")
+    val density = LocalDensity.current
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val edges = WindowInsets.systemGestures.union(WindowInsets.navigationBarsIgnoringVisibility)
+        .union(WindowInsets.displayCutout)
+    val side = with(density) { 48.dp.toPx() }
+    val vertical = with(density) { 28.dp.toPx() }
+    val left = maxOf(side, edges.getLeft(density, direction).toFloat())
+    val right = maxOf(side, edges.getRight(density, direction).toFloat())
+    val top = maxOf(vertical, edges.getTop(density).toFloat())
+    val bottom = maxOf(vertical, edges.getBottom(density).toFloat())
     Box(M.fillMaxSize().background(Color.Black)
-        .pointerInput(Unit) {
-            var dy = 0f
-            detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
-                if (kotlin.math.abs(dy) > 36.dp.toPx()) change(if (dy < 0) 1 else -1)
-            }) { event, delta -> event.consume(); dy += delta }
+        .pointerInput(left, top, right, bottom) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val start = down.position
+                if (!insideLyrics(start.x, start.y, size.width, size.height, left, top, right, bottom))
+                    return@awaitEachGesture
+                var delta = Offset.Zero
+                val first = awaitTouchSlopOrCancellation(down.id) { change, over ->
+                    delta = over
+                    change.consume()
+                } ?: return@awaitEachGesture
+                val completed = drag(first.id) { change ->
+                    delta += change.position - change.previousPosition
+                    change.consume()
+                }
+                if (!completed) return@awaitEachGesture
+                val threshold = 36.dp.toPx()
+                when (val action = lyricSwipe(delta.x, delta.y, threshold)) {
+                    "Next", "Previous" -> transport(action)
+                    "StyleUp" -> change(1)
+                    "StyleDown" -> change(-1)
+                }
+            }
+        }.pointerInput(left, top, right, bottom) {
+            detectTapGestures { tap ->
+                if (!insideLyrics(tap.x, tap.y, size.width, size.height, left, top, right, bottom))
+                    return@detectTapGestures
+                if (abs(tap.x - size.width / 2f) <= size.width / 6f) transport(toggle)
+                else if (mode == VerseMode.Cover &&
+                    maxOf(abs(tap.x - size.width / 2f), abs(tap.y - size.height / 2f)) <=
+                    minOf(size.height * .38f, size.width * .34f)) change(2)
+            }
         }.semantics {
             contentDescription = mode.name
-            customActions = listOf(CustomAccessibilityAction("Next style") { change(1); true },
+            onClick(toggle) { transport(toggle); true }
+            customActions = listOf(
+                CustomAccessibilityAction("Previous track") { transport("Previous"); true },
+                CustomAccessibilityAction("Next track") { transport("Next"); true },
+                CustomAccessibilityAction("Next style") { change(1); true },
                 CustomAccessibilityAction("Previous style") { change(-1); true })
         }, Alignment.Center) {
         Canvas(M.fillMaxSize()) {
@@ -95,7 +156,7 @@ internal fun VerseScreen(reading: Reading, timeline: VerseTimeline, status: Stri
         if (mode == VerseMode.Cover) {
             BoxWithConstraints(M.fillMaxSize(), Alignment.Center) {
                 val side = minOf(maxHeight * .76f, maxWidth * .68f)
-                Box(M.size(side).clipToBounds().clickable { change(2) }, Alignment.Center) {
+                Box(M.size(side).clipToBounds(), Alignment.Center) {
                     // Kyomei's printed sleeve for local tracks without available art.
                     Canvas(M.fillMaxSize()) {
                         drawRect(Color(0xfff15b36))

@@ -77,7 +77,7 @@ fun Texture(id: Int = R.drawable.dots, ink: Color = Dark.raised) {
 fun Dock(slots: List<String>?, reading: Reading, open: (String) -> Unit) {
     val vm = VM.current
     val b = Link.current
-    val desktop = reading.data.rows("shortcuts").associateBy { it.s("label") }
+    val desktop = remember(reading.data) { reading.data.rows("shortcuts").associateBy { it.s("label") } }
     val items = slots ?: desktop.keys.toList()
     val media = feed("/media", 1500, items.any { it in transport }).data
     val playing = media.s("status") == "Playing"
