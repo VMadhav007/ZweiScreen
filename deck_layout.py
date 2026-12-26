@@ -37,8 +37,10 @@ FACES = ["World map", "Analog", "Flip", "Seconds Ring", "Kubeon"]
 RGB = re.compile(r"#[0-9a-fA-F]{6}")
 PRESETS = ["Standard", "FPS1", "FPS2", "Racing", "RTS", "Game 1", "Game 2", "Custom FPS2"]
 GROUPS = {
-    "Music": ["Open Music", "Now playing", "Previous", "Play / Pause", "Next"],
-    "Clock": ["Open Clock", "Time", "Date", "Stopwatch", "Alarm", "Pomodoro"],
+    "PC controls": ["PC volume", "PC brightness"],
+    "Music": ["Open Music", "Lyrics", "Now playing", "Previous", "Play / Pause", "Next"],
+    "Clock": ["Open Clock", "Time", "Date"],
+    "Timers": ["Stopwatch", "Alarm", "Pomodoro"],
     "Media": ["Media", "Media library", "Open Media"],
     "Monitor": ["Open Monitor"] + ["Monitor: " + name for name in PRESETS],
     "Metrics": ["CPU", "RAM"],
@@ -117,10 +119,13 @@ def validate(data, shortcuts):
             native.add(kind)
         occupied = []
         for tile in tiles:
-            require(type(tile) is dict and set(tile) - {"rotation", "widgetId", "crops", "radius", "border", "borderColor", "musicFace"} == {"x", "y", "w", "h", "action", "label", "color"})
+            require(type(tile) is dict and set(tile) - {"rotation", "widgetId", "crops", "radius", "border", "borderColor", "musicFace", "calendarFace"} == {"x", "y", "w", "h", "action", "label", "color"})
             if "musicFace" in tile:
                 require(tile["action"] in ("Open Music", "Now playing") and
-                        tile["musicFace"] in ("cover", "case", "vinyl"))
+                        tile["musicFace"] in ("case", "spin", "cover", "vinyl"))
+            if "calendarFace" in tile:
+                require(tile["action"] in ("Time", "Date") and tile["calendarFace"] in
+                        ("classic", "blocks", "circuit", "blue", "orbit", "coral", "weekday"))
             if "widgetId" in tile:
                 key = tile["widgetId"]
                 require(type(key) is str and re.fullmatch(r"(?:[0-9a-f]{32}|legacy_[0-9]{1,2}_[0-9]{1,2})", key) and key not in ids)
@@ -143,6 +148,8 @@ def validate(data, shortcuts):
             require(all(type(tile[k]) in (int, float) and 0 <= tile[k] <= 8
                         and round(tile[k], 2) == tile[k] for k in "xywh"))
             x, y, w, h = (round(tile[k] * 100) for k in "xywh")
+            if tile["action"] in GROUPS["PC controls"]:
+                require(max(w, h) >= 2 * min(w, h))
             require(w >= 50 and h >= 50 and x+w <= 800 and y+h <= 400)
             require(all(x+w <= left or y+h <= top or x >= right or y >= bottom
                         for left, top, right, bottom in occupied))

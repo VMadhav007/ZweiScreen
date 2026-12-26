@@ -1,3 +1,4 @@
+import backlight
 import custom_apps
 import deck_layout
 import argparse
@@ -158,6 +159,11 @@ class Panel(BaseHTTPRequestHandler):
                 return self.respond(200, self.server.metrics.sample())
             except OSError:
                 return self.respond(503, {"error": "System readings unavailable."})
+        if self.path == "/brightness":
+            try:
+                return self.respond(200, backlight.state())
+            except OSError as error:
+                return self.respond(503, {"error": str(error)})
         if self.path == "/monitor":
             try:
                 return self.respond(200, self.server.monitor.state())
@@ -189,7 +195,7 @@ class Panel(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_client():
             return self.respond(403, {"error": "ZweiScreen authentication required."})
-        if self.path not in ("/clock-color", "/wallpaper", "/launch", "/media", "/monitor", "/mouse", "/processes/end", "/processes/kill", "/devices"):
+        if self.path not in ("/clock-color", "/wallpaper", "/launch", "/media", "/brightness", "/monitor", "/mouse", "/processes/end", "/processes/kill", "/devices"):
             return self.respond(404, {"error": "Unknown endpoint."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -200,6 +206,14 @@ class Panel(BaseHTTPRequestHandler):
             return self.respond(400, {"error": "Invalid form."})
         if fields.get("token") != [self.server.token]:
             return self.respond(403, {"error": "The desktop bridge restarted. Try again."})
+        if self.path == "/brightness":
+            try:
+                [value] = fields.get("value", [])
+                return self.respond(200, backlight.state(float(value)))
+            except ValueError:
+                return self.respond(400, {"error": "Invalid PC brightness."})
+            except OSError as error:
+                return self.respond(503, {"error": str(error)})
         if self.path == "/clock-color":
             import wallpaper_sync
             try:

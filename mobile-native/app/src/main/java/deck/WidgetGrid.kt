@@ -39,7 +39,7 @@ data class DeckTile(val x: Float, val y: Float, val w: Float, val h: Float,
                     val action: String, val label: String, val color: String, val rotation: Int = 0,
                     val widgetId: String = "", val crops: String = "{}",
                     val radius: Float = -1f, val border: Float = 0f, val borderColor: String = "#FFFFFF",
-                    val musicFace: String = "cover")
+                    val musicFace: String = "case", val calendarFace: String = "classic")
 
 // A square cell span need not be square in pixels. Ease it into an inscribed
 // circle as the corners round, without changing its saved grid footprint.
@@ -98,7 +98,8 @@ fun parseLayout(data: JSONObject): List<DeckPage> {
                 it.optString("widgetId", "legacy_${pageIndex}_$tileIndex"),
                 it.optJSONObject("crops")?.toString() ?: "{}",
                 it.optDouble("radius", -1.0).toFloat().coerceIn(-1f, 50f), it.optDouble("border", 0.0).toFloat().coerceIn(0f, 12f),
-                it.optString("borderColor", "#FFFFFF"), it.optString("musicFace", "cover"))
+                it.optString("borderColor", "#FFFFFF"), it.optString("musicFace", "case"),
+                it.optString("calendarFace", "classic"))
             require(tile.rotation in listOf(0, 90, 180, 270))
             require(tile.w >= .5f && tile.h >= .5f && tile.x + tile.w <= 8f && tile.y + tile.h <= 4f)
             tile
@@ -121,7 +122,7 @@ private val readOnly = listOf("Date", "CPU", "RAM")
 internal val clockActions = listOf("Open Clock", "Stopwatch", "Alarm", "Pomodoro")
 internal fun clockTab(action: String) = clockActions.indexOf(action).coerceAtLeast(0)
 internal fun shortcutKind(action: String) = when (action) {
-    "Open Music" -> 1
+    "Open Music", "Lyrics" -> 1
     "Time", in clockActions -> 2
     "Open Media" -> 3
     "Open Monitor" -> 4
@@ -148,18 +149,27 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
     val vm = VM.current
     val bridge = Link.current
     val metrics = feed("/metrics", 2000, tiles.any { it.action in listOf("CPU", "RAM") }).data
-    val reading = feed("/media", 1500, tiles.any { it.action in transport || it.action == "Now playing" || it.action == "Open Music" })
+    val reading = feed("/media", 1500, tiles.any { it.action == "PC volume" || it.action in transport || it.action == "Now playing" || it.action == "Open Music" })
     val media = reading.data
+    val backlight = feed("/brightness", 2500, tiles.any { it.action == "PC brightness" })
     val monitor = feed("/monitor", 3500, !vm.busy && tiles.any { presetIndex(it.action) >= 0 })
     val palette = C
     val needsRadios = tiles.any { palette.radioTile(it.action) }
     val custom = tiles.any { it.action !in shortcuts && it.action !in transport &&
-        it.action !in readOnly && it.action !in listOf("Media", "Now playing", "Media library") &&
+        it.action !in readOnly && it.action !in listOf("Media", "Now playing", "Media library", "PC volume", "PC brightness") &&
         shortcutKind(it.action) < 0 && presetIndex(it.action) < 0 }
     val radios = feed(if (needsRadios) "/connection?radios=1" else "/connection",
         if (needsRadios) 2500 else 3500, needsRadios || custom)
         .data.rows("shortcuts").associateBy { it.s("label") }
     val active = Active.current
+    val prefs = Pref.current
+    fun faceKey(t: DeckTile) = "widgetFace.${t.widgetId}.${t.action}"
+    fun selected(t: DeckTile, initial: String, choices: List<String>): String {
+        val saved = prefs[faceKey(t)]?.removePrefix("$initial:")
+        return saved?.takeIf { it in choices } ?: initial
+    }
+    val weather = widgetWeather(tiles.any { it.action in listOf("Date", "Time") &&
+        selected(it, it.calendarFace, calendarFaces) in listOf("blocks","circuit","blue","coral") })
     val now by produceState(ZonedDateTime.now(), active, tiles) {
         while (active && tiles.any { it.action == "Time" || it.action == "Date" }) {
             value = ZonedDateTime.now()
@@ -179,6 +189,14 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
             val contentWidth = if (sideways) tile.h else tile.w
             val contentHeight = if (sideways) cellW * tile.w else cellH * tile.h
             val action = tile.action
+            val music = action == "Now playing" || action == "Open Music"
+            val calendar = action == "Time" || action == "Date"
+            val choices = if (music) musicFaces else calendarFaces
+            val initial = if (music) tile.musicFace else tile.calendarFace
+            val face = selected(tile, initial, choices)
+            val cycle = if (music || calendar) faceSwipe { step ->
+                vm.save(faceKey(tile) to (initial + ":" + nextFace(choices, face, step)))
+            } else M
             val playing = media.s("status") == "Playing"
             val value = when (action) {
                 "Date" -> now.format(DateTimeFormatter.ofPattern(if (contentWidth <= 1f) "d MMM" else "EEE d MMM"))
@@ -219,6 +237,7 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                 "Previous" -> "skip-back"
                 "Next" -> "skip-forward"
                 "Play / Pause" -> if (playing) "pause" else "play"
+                "Lyrics" -> "lyrics"
                 "Open Music" -> "music"
                 "Open Clock" -> "clock"
                 "Alarm" -> "bell"
@@ -240,7 +259,9 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                 chosen -> mint
                 else -> C.panel
             }
+            val slider = action == "PC brightness" || action == "PC volume"
             val frame = when {
+                slider -> M
                 tile.radius >= 0 || tile.border > 0 -> {
                     M.widgetFrame(tile.radius, tile.border, hexInk(tile.borderColor) ?: Color.White,
                         if (action == "Time" || mediaTile) Color.Transparent else fill)
@@ -255,10 +276,26 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                 cellH * tile.y + (slotH - extent.height.dp) / 2)
                 .size(extent.width.dp, extent.height.dp).padding(2.dp)
                 .then(frame)
-                .rotateContent(tile.rotation)
-            if (action == "Now playing" || action == "Open Music") {
+                .then(cycle)
+                .rotateContent(if (slider) 0 else tile.rotation)
+            if (slider) {
+                val volume = action == "PC volume"
+                val level = when {
+                    volume && media.isNull("outputVolume") -> null
+                    volume && media.optBoolean("outputMuted") -> 0f
+                    volume -> media.n("outputVolume").toFloat()
+                    backlight.data.isNull("brightness") -> null
+                    else -> backlight.data.n("brightness").toFloat()
+                }
                 Box(bounds) {
-                    AlbumTile(reading, tile.musicFace, if (C.modern && customInk == null) C.pop else ink, tile.label, action == "Open Music", vm.busy) { command ->
+                    PcSlider(volume, level, customInk ?: Color(0xffc1cfeb)) { value ->
+                        if (volume) vm.send(bridge, "/media", listOf("action" to "output-volume", "value" to value.toString()))
+                        else vm.send(bridge, "/brightness", listOf("value" to value.toString()))
+                    }
+                }
+            } else if (action == "Now playing" || action == "Open Music") {
+                Box(bounds) {
+                    AlbumTile(reading, face, if (C.modern && customInk == null) C.pop else ink, tile.label, action == "Open Music", vm.busy) { command ->
                         if (command == "Open Music") open(command)
                         else vm.send(bridge, "/media", listOf("action" to command,
                             "player" to media.s("player"), "track" to media.s("track")))
@@ -266,8 +303,14 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                 }
             } else if (action == "Media") {
                 Box(bounds) { MediaTile(tile, fit = source.w == 2f && source.h == 3f) { pickMedia(tile) } }
+            } else if (calendar && face != "classic") {
+                val time = kubeonTime(now.hour, now.minute, prefs["military"] == "true")
+                Box(bounds.padding(tile.border.dp).semantics {
+                    contentDescription = "$face · ${now.toLocalDate()} · $time"
+                }.then(if (action == "Time") M.clickable { open("Time") } else M)) {
+                    CalendarArtwork(face, now, time, weather)
+                }
             } else if (action == "Time") {
-                val prefs = Pref.current
                 val custom = hexInk(prefs["ink"])
                 val index = if (custom != null) -1 else prefs["ink"]?.toIntOrNull() ?: 0
                 val accent = custom ?: if (index == 13) C.red else inks.getOrElse(index) { C.text }
@@ -312,7 +355,7 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                 }
             }
         }
-        val message = vm.feedback.ifBlank { monitor.error }
+        val message = vm.feedback.ifBlank { monitor.error.ifBlank { backlight.error } }
         if (message.isNotBlank()) Txt(message, 11, m = M.align(Alignment.BottomCenter).background(C.panel))
     }
 }

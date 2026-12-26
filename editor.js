@@ -8,6 +8,9 @@ const past = [], future = [];
 const paths = {
   Dock:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   Grid:"M3 4h11v8H3z M18 4h3v8h-3z M3 16h5v4H3z M12 16h9v4h-9z",
+  Lyrics:"M3 5h9M3 10h7M3 15h5M16 17V5l5 2M16 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
+  "PC volume":"M3 9h4l5-5v16l-5-5H3zM15 9q3 3 0 6M18 5q7 7 0 14",
+  "PC brightness":"M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
   Music:"M9 17V5l12-2v12M9 9l12-2M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   Clock:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",
   Media:"M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M3 17l5-5 4 4 4-5 5 5M11 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0",
@@ -151,14 +154,16 @@ const roundCell=n=>Math.round(n*100)/100;
 const clamp=(n,min,max)=>roundCell(Math.min(max,Math.max(min,n)));
 const separated=(a,b)=>roundCell(a.x+a.w)<=b.x || roundCell(a.y+a.h)<=b.y ||
   roundCell(b.x+b.w)<=a.x || roundCell(b.y+b.h)<=a.y;
+const isSlider=action=>["PC volume","PC brightness"].includes(action);
 function fits(t,ignore=-1) {
+  if(isSlider(t.action) && Math.max(t.w,t.h)<2*Math.min(t.w,t.h)) return false;
   const tiles=page().tiles;
   return (ignore>=0 || tiles.length<CELLS) && t.x>=0 && t.y>=0 &&
     t.w>=MIN_SIZE && t.h>=MIN_SIZE && roundCell(t.x+t.w)<=COLS && roundCell(t.y+t.h)<=ROWS &&
     tiles.every((o,i)=>i===ignore || separated(t,o));
 }
 const blank=(x,y)=>({x,y,w:1,h:1,action:"",label:"",color:"Dock"});
-function freeSpot(t,near={x:0,y:0}) {
+function freeSpot(t,near={x:0,y:0},ignore=-1) {
   // Include existing edges so fractional gaps remain usable.
   const xs=[0,COLS-t.w,clamp(near.x,0,COLS-t.w)];
   const ys=[0,ROWS-t.h,clamp(near.y,0,ROWS-t.h)];
@@ -169,19 +174,36 @@ function freeSpot(t,near={x:0,y:0}) {
   let best,score=Infinity;
   for(const y of ys) for(const x of xs) {
     const d=near.auto ? y*COLS+x : (x-near.x)**2+(y-near.y)**2;
-    if(d<score && fits({...t,x,y})) { best={x,y};score=d; }
+    if(d<score && fits({...t,x,y},ignore)) { best={x,y};score=d; }
   }
   return best;
+}
+function orientSlider(horizontal) {
+  const t=tile();
+  if(!t || !isSlider(t.action) || (t.w>t.h)===horizontal) return;
+  const next={...t,w:t.h,h:t.w,rotation:0};
+  const spot=freeSpot(next,t,selected);
+  if(!spot) return message("No room to turn this slider. Shorten it or move nearby widgets first.",true);
+  edit(()=>Object.assign(t,next,spot));
 }
 function place(data,x,y) {
   const i=data.tile ?? (x===undefined && tile()?.action==="" ? selected : -1);
   const t=i>=0 ? {...page().tiles[i]} : blank(0,0);
   if("action" in data && t.action!==data.action) {
     t.action=data.action;
+    if(isSlider(t.action)) t.rotation=0;
+    if(isSlider(t.action) && Math.max(t.w,t.h)<2*Math.min(t.w,t.h)) {
+      const shapes=[[1,3],[1,2],[3,1],[2,1]];
+      const shape=shapes.find(([w,h])=>x===undefined && i<0 ? freeSpot({...t,w,h}) :
+        fits({...t,x:x??t.x,y:y??t.y,w,h},i));
+      if(!shape) return message("PC sliders need a free rectangle at least 1 × 2 or 2 × 1.",true);
+      [t.w,t.h]=shape;
+    }
     delete t.crops;
     delete t.musicFace;
+    delete t.calendarFace;
     delete t.widgetId;
-    if(t.action==="Media") t.widgetId=uid();
+    if(["Media","Time","Date","Now playing","Open Music"].includes(t.action)) t.widgetId=uid();
   }
   const pos=i>=0 ? {x:x??t.x,y:y??t.y} :
     freeSpot(t,x===undefined?{auto:true}:{x,y});
@@ -301,10 +323,15 @@ function enableGeometry(node,t,i) {
       node.classList.toggle("snapped",edges.length>0);
       const valid=fits(c,i);
       node.classList.toggle("blocked",!valid);
-      if(!valid) { $("previewNote").textContent="Space occupied";return; }
+      if(!valid) {
+        $("previewNote").textContent=isSlider(c.action) && Math.max(c.w,c.h)<2*Math.min(c.w,c.h)
+          ? "Sliders need a 2:1 or taller rectangle" : "Space occupied";
+        return;
+      }
       next=c;
       positionBox(node,c);
       if(i===selected && i>=0) geometryFields(c);
+      if(isSlider(c.action)) node.classList.toggle("horizontal",c.w>c.h);
       if(c.action==="Media") node.classList.toggle("fitMedia",c.w===2 && c.h===3);
       $("previewNote").textContent=(edges.length ? edges.join(" + ")+" · " : "")+"X "+c.x+"   Y "+c.y+"   ·   "+c.w+" × "+c.h;
     };
@@ -421,7 +448,7 @@ const glyphs = {
   "edit-3": "..............######......#....##.....#....###....#......#....#.####.#....#......#....#.####.#....#......#....#.###..#....########.............."
 };
 function dockIcon(action) {
-  if(shortcutIcon(action) || /^https?:\/\//i.test(config.added[action] || "")) return icon(action);
+  if(action==="Lyrics" || isSlider(action) || shortcutIcon(action) || /^https?:\/\//i.test(config.added[action] || "")) return icon(action);
   const svg=icon("Dock",false), path=svg.firstChild;
   svg.setAttribute("viewBox","0 0 12 12");
   svg.classList.add("pixelIcon");
@@ -716,6 +743,9 @@ for(const id of ["clockSwatches","tileSwatches"]) {
     b.style.setProperty("--sample",color);
   }
 }
+for(const direction of ["Vertical","Horizontal"]) {
+  button($("sliderOrientation"),direction,()=>orientSlider(direction==="Horizontal")).value=direction.toLowerCase();
+}
 for(const angle of [0,90,180,270]) {
   const b=button($("rotation"),angle+"°",()=>{
     if((tile().rotation||0)!==angle) edit(()=>tile().rotation=angle);
@@ -858,7 +888,7 @@ function toast(text,error=false) {
 const uid=()=>crypto.randomUUID().replaceAll("-","");
 function identifyWidgets(layout) {
   layout.pages.forEach((p,i)=>p.tiles.forEach((t,j)=>{
-    if(t.action==="Media") t.widgetId??="legacy_"+i+"_"+j;
+    if(["Media","Time","Date","Now playing","Open Music"].includes(t.action)) t.widgetId??="legacy_"+i+"_"+j;
   }));
   return layout;
 }
@@ -924,9 +954,13 @@ function paintFrame(b,t) {
   b.style.border=width+"px solid "+color;
 }
 $("musicFace").onchange=e=>edit(()=>{ tile().musicFace=e.target.value; });
+$("calendarFace").onchange=e=>edit(()=>{ tile().calendarFace=e.target.value; });
 function frameControls(t) {
+  $("calendarFaceRow").hidden=!["Date","Time"].includes(t.action);
+  $("calendarFace").value=t.calendarFace||"classic";
   $("musicFaceRow").hidden=!["Now playing","Open Music"].includes(t.action);
-  $("musicFace").value=t.musicFace||"cover";
+  $("musicFace").value=t.musicFace||"case";
+  $("faceHelp").hidden=$("calendarFaceRow").hidden && $("musicFaceRow").hidden;
   $("frameControls").hidden=!framed.has(t.action);
   if($("frameControls").hidden) return;
   $("radius").value=2*(t.radius??(t.action==="Time"?0:12));
@@ -981,6 +1015,7 @@ function render() {
   $("device").classList.remove("dockChanging");
   $("stage").classList.toggle("gridStage",grid);
   $("toggleDock").hidden=!grid;
+  $("nav").hidden=p.type==="Clock";
   $("addFrame").hidden=!grid;
   $("addFrame").disabled=grid && p.tiles.length>=CELLS;
   $("undo").disabled = !past.length;
@@ -1025,7 +1060,7 @@ function render() {
   if (!grid) {
     preview(p,dockScroll);
     if(p.type!=="Dock") {
-      $("hint").append(element("span","",p.type==="Clock"?"Preview only. Click Refresh phone to apply.":"Built-in pages have fixed controls."));
+      $("hint").append(element("span","",p.type==="Clock"?"On the phone, hold the clock to change settings. Tap to show navigation.":"Built-in pages have fixed controls."));
       button($("hint"),"Create a custom grid",addGrid);
     }
   } else {
@@ -1074,10 +1109,16 @@ function render() {
       else val.append(dockIcon(t.action));
 
       b.prepend(val);
+      if(isSlider(t.action)) {
+        b.classList.add("pcSlider");
+        b.classList.toggle("horizontal",t.w>t.h);
+        b.title=t.action+" · Drag on the phone to adjust. Keep the long side at least twice the short side.";
+      }
       if(["Open Music","Now playing"].includes(t.action)) {
         b.classList.add("albumTile");
-        if(t.musicFace==="case" || t.musicFace==="vinyl") {
-          b.dataset.face=t.musicFace;
+        if(t.musicFace!=="cover") {
+          b.dataset.face=t.musicFace==="vinyl"?"vinyl":"case";
+          b.classList.toggle("spinning",t.musicFace==="spin");
           b.append(element("span","disc"));
           if(t.musicFace==="vinyl") b.append(element("span","trackInfo","Artist\nTrack title\n0:42 / 3:30"));
         }
@@ -1086,7 +1127,14 @@ function render() {
         b.title="Tap to play or pause. Swipe left for next, right for previous." +
           (t.action==="Open Music" ? " Hold to open the player." : "");
       }
-      if(t.action==="Time") {
+      if(["Time","Date"].includes(t.action) && t.calendarFace && t.calendarFace!=="classic") {
+        b.querySelector(".tileLabel").remove();
+        const preview=element("img","calendarPreview");
+        preview.src="/widget-face/"+encodeURIComponent(t.calendarFace);
+        preview.alt="Sample "+t.calendarFace+" face";
+        b.title="Sample face. Swipe up or down on your phone to change it.";
+        val.replaceWith(preview);
+      } else if(t.action==="Time") {
         const clock=clockConfig();
         b.querySelector(".tileLabel").remove();
         val.replaceChildren();
@@ -1108,8 +1156,9 @@ function render() {
       }
       const content=element("span","tileContent");
       content.append(...Array.from(b.childNodes).filter(n=>!n.classList?.contains("resize")));
-      content.style.transform="rotate("+(t.rotation||0)+"deg)";
-      if(t.rotation%180) content.classList.add("sideways");
+      const angle=isSlider(t.action)?0:(t.rotation||0);
+      content.style.transform="rotate("+angle+"deg)";
+      if(angle%180) content.classList.add("sideways");
       b.append(content);
       if(t.action==="Media") previewMedia(b);
 
@@ -1129,11 +1178,15 @@ function render() {
         $("w").focus({preventScroll:true});
       }).className="editWidget";
       $("color").value=$("colorHex").value=tileInk(tile());
-      markChoice("rotation",tile().rotation||0);
+      const slider=isSlider(tile().action);
+      $("rotationRow").hidden=slider;
+      $("sliderOrientationRow").hidden=!slider;
+      if(slider) markChoice("sliderOrientation",tile().w>tile().h?"Horizontal":"Vertical");
+      else markChoice("rotation",tile().rotation||0);
       markChoice("tileSwatches",tileInk(tile()));
       $("fillFrame").hidden=!!tile().action;
       $("fillFrame").onclick=()=>chooseWidget(tile(),selected);
-      $("label").parentElement.hidden=["","Time","Media"].includes(tile().action);
+      $("label").parentElement.hidden=["","Time","Media"].includes(tile().action) || isSlider(tile().action);
       $("autoColor").disabled=tile().color==="Dock";
       $("tileColorRow").hidden=["","Media","Time"].includes(tile().action);
       $("label").placeholder = tile().action;
@@ -1176,7 +1229,8 @@ for(const k of ["x","y","w","h"]) {
     const val=roundCell(e.target.valueAsNumber);
     if(!fits({...tile(),[k]:val},selected)) {
       geometryFields(tile());
-      return message("Keep the frame inside the panel and clear of other widgets.",true);
+      return message(isSlider(tile().action) ? "Keep sliders clear of other widgets and at least twice as long as they are wide." :
+        "Keep the frame inside the panel and clear of other widgets.",true);
     }
     if(tile()[k]!==val) edit(()=>tile()[k]=val);
   };

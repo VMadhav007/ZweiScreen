@@ -99,6 +99,14 @@ fun FaceSettings() {
     val vm = VM.current
     val bridge = Link.current
     val selected = if (hexInk(p["ink"]) != null) -1 else p["ink"]?.toIntOrNull() ?: 0
+    Txt("Clock face", 16, C.text, pixel)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        faces.forEachIndexed { i, name ->
+            Key(name, selected = i == faceIndex(p["face"])) { vm.save("face" to i + 1) }
+        }
+    }
+    if (faces[faceIndex(p["face"])] == "Kubeon")
+        Txt("Typography Kubeon by Aexcos", 12, C.muted)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt("Clock color", 16, C.text, pixel)
         hexInk(p["ink"])?.let { color ->
@@ -113,8 +121,9 @@ fun FaceSettings() {
         inks.forEachIndexed { i, c ->
             Box(
                 M.size(36.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
                     .background(c)
-                    .border(2.dp, if (selected == i || hexInk(p["ink"]) == c) C.red else C.panel)
+                    .border(2.dp, if (selected == i || hexInk(p["ink"]) == c) C.text else C.panel, androidx.compose.foundation.shape.CircleShape)
                     .clickable {
                         val hex = "#%06x".format(c.toArgb() and 0xffffff)
                         vm.setClockColor(bridge, hex)
@@ -126,15 +135,7 @@ fun FaceSettings() {
             }
         }
     }
-    Txt("Clock face", 16, C.text, pixel)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        faces.forEachIndexed { i, name ->
-            Key(name, selected = i == faceIndex(p["face"])) { vm.save("face" to i + 1) }
-        }
-    }
-    if (faces[faceIndex(p["face"])] == "Kubeon")
-        Txt("Typography Kubeon by Aexcos", 12, C.muted)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Toggle("24-hour time", "military", false)
         Toggle("Show seconds", "seconds", true)
     }
@@ -142,7 +143,9 @@ fun FaceSettings() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Txt("Clock brightness")
+        val brightness = p["brightness"]?.toFloatOrNull() ?: 1f
+        Txt("Brightness")
+        Txt("${(brightness * 100).roundToInt()}%", 13, C.muted, mono)
         Slider(
             "Clock brightness",
             p["brightness"]?.toFloatOrNull() ?: 1f,
@@ -162,7 +165,7 @@ fun Toggle(label: String, key: String, default: Boolean) {
 }
 
 @Composable
-fun Faces(full: Boolean, exit: () -> Unit) {
+fun Faces(full: Boolean, toggleDock: () -> Unit, settings: () -> Unit) {
     val vm = VM.current
     val p = Pref.current
     val initial = faceIndex(p["face"])
@@ -209,11 +212,12 @@ fun Faces(full: Boolean, exit: () -> Unit) {
         BoxWithConstraints(
             M.fillMaxSize()
                 .alpha(clockAlpha(brightness))
-                .clickable(
-                    enabled = full,
+                .combinedClickable(
+                    onLongClickLabel = "Clock settings",
+                    onLongClick = settings,
                     interactionSource = null,
                     indication = null,
-                    onClick = exit,
+                    onClick = toggleDock,
                 )
                 .semantics {
                     contentDescription =

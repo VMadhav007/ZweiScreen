@@ -59,7 +59,7 @@ fun Metrics() {
             ) {
                 when (page) {
                     0 -> Dashboard()
-                    1 -> Processes()
+                    1 -> Processes(feed("/processes", 2000, !VM.current.busy))
                     2 -> Pad()
                 }
             }
@@ -249,16 +249,15 @@ private fun MetricPlot(samples: List<Double>, index: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun Processes() {
+internal fun Processes(r: Reading) {
     val vm = VM.current
     val b = Link.current
-    val r = feed("/processes", 2000, !vm.busy)
     val d = r.data
     var sort by rememberSaveable { mutableStateOf("cpu") }
     var name by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var force by remember { mutableStateOf(false) }
-    val ram = d.s("ramMetric") == "resident-minus-shared"
+    val ram = d.s("ramMetric") in listOf("resident-minus-shared", "working-set")
     val groups = remember(d, sort) { d.rows("groups").sortedByDescending { it.n(sort) } }
     fun stats(g: JSONObject): String {
         val cpu = if (g.isNull("cpu")) "—" else g.n("cpu").fmt() + "%"
@@ -302,7 +301,7 @@ private fun Processes() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Txt(g.s("name") + "  ×" + g.optJSONArray("members")?.length(), m = M.weight(1f))
                                     if (g.rows("members").any { it.optBoolean("endable") })
-                                        Txt("End…", 12, C.danger)
+                                        Txt("Manage…", 12, C.danger)
                                 }
                                 Txt(stats(g), 11, C.muted, mono)
                                 Spacer(
@@ -322,57 +321,66 @@ private fun Processes() {
     if (name != "") {
         val members = groups.find { it.s("name") == name }?.rows("members").orEmpty()
         val eligible = members.filter { it.optBoolean("endable") }
-        Sheet(
-            name,
-            {
-                name = ""
-                confirm = emptyList()
-            },
+        // A separate window keeps the task controls outside the metrics pager.
+        fun dismiss() {
+            if (confirm.isNotEmpty()) confirm = emptyList() else name = ""
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = ::dismiss,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            if (vm.feedback != "") Txt(vm.feedback, 14, C.red, lines = 2)
-            Key(
-                "End all eligible (${eligible.size})",
-                "stop-circle",
-                enabled = eligible.isNotEmpty() && !vm.busy,
-            ) {
-                force = false
-                confirm = eligible
-            }
-            members.forEach { g ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(M.weight(1f)) {
-                        Txt(g.s("name"))
-                        Txt("PID " + g.s("pid") + " · " + stats(g), 12, C.muted)
+            val selection = confirm
+            key(selection.isEmpty()) {
+                Sheet(if (selection.isEmpty()) name else if (force) "Force kill $name?" else "End $name?", ::dismiss) {
+                    if (selection.isEmpty()) {
+                        if (vm.feedback.isNotBlank()) Txt(vm.feedback, 14, C.red, lines = 3)
+                        if (members.isEmpty()) Txt(r.error.ifBlank { "No running tasks remain." })
+                        else if (eligible.isEmpty()) Txt("These tasks are protected.", 14, C.muted)
+                        if (eligible.size > 1) {
+                            Key("End all eligible (${eligible.size})", "stop-circle", enabled = !vm.busy) {
+                                force = false
+                                confirm = eligible
+                            }
+                        }
+                        members.forEach { g ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(M.weight(1f)) {
+                                    Txt(g.s("name") + " · PID " + g.s("pid"), 14)
+                                    Txt(stats(g), 12, C.muted)
+                                }
+                                if (g.optBoolean("endable")) {
+                                    Key("End", enabled = !vm.busy) {
+                                        force = false
+                                        confirm = listOf(g)
+                                    }
+                                    Spacer(M.width(6.dp))
+                                    Key("Force kill", enabled = !vm.busy) {
+                                        force = true
+                                        confirm = listOf(g)
+                                    }
+                                } else Txt("Protected", 12, C.muted)
+                            }
+                        }
+                    } else {
+                        Txt(if (selection.size == 1) "PID " + selection.first().s("pid") else "${selection.size} tasks")
+                        Txt("Unsaved work may be lost.", 14, C.danger)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Key("Cancel", click = ::dismiss)
+                            Key(if (force) "Force kill" else "End", "stop-circle", true, !vm.busy) {
+                                val targets = selection.map { "target" to (it.s("pid") + ":" + it.s("start")) }
+                                val endpoint = if (force) "/processes/kill" else "/processes/end"
+                                confirm = emptyList()
+                                vm.send(b, endpoint, listOf("group" to name) + targets) {
+                                    val sent = it.optInt("sent")
+                                    vm.feedback = if (sent == 0) "Task exited or access was denied."
+                                        else "Stop requested for $sent. Skipped ${it.optInt("skipped")}."
+                                }
+                            }
+                        }
                     }
-                    if (g.optBoolean("endable")) {
-                        Key("End", enabled = !vm.busy) {
-                            force = false
-                            confirm = listOf(g)
-                        }
-                        Spacer(M.width(6.dp))
-                        Key("Force kill", enabled = !vm.busy) {
-                            force = true
-                            confirm = listOf(g)
-                        }
-                    } else Txt("Protected", 12, C.muted)
                 }
             }
         }
-        if (confirm.isNotEmpty())
-            Sheet(if (force) "Force kill $name?" else "End ${confirm.size} in $name?", { confirm = emptyList() }) {
-                if (confirm.size == 1) Txt("PID " + confirm.first().s("pid"))
-                if (force) Txt("Stops immediately without saving.", 14, C.danger)
-                Txt("Unsaved work may be lost.", 14, C.danger)
-                Key(if (force) "Force kill" else "End", "stop-circle", true, !vm.busy) {
-                    val targets = confirm.map { "target" to (it.s("pid") + ":" + it.s("start")) }
-                    confirm = emptyList()
-                    val endpoint = if (force) "/processes/kill" else "/processes/end"
-                    vm.send(b, endpoint, listOf("group" to name) + targets) {
-                        vm.feedback =
-                            "Signal sent to ${it.optInt("sent")}. Skipped ${it.optInt("skipped")}."
-                    }
-                }
-            }
     }
 }
 

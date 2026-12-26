@@ -50,6 +50,13 @@ class Editor(BaseHTTPRequestHandler):
                 return wallpaper_events.listen(self)
             import wallpaper_sync
             return wallpaper_sync.serve_still(self, self.path[11:])
+        if self.command == "GET" and self.path.startswith("/widget-face/"):
+            name = self.path.removeprefix("/widget-face/")
+            if name not in ("blocks","circuit","blue","orbit","coral","weekday","case"):
+                return self.reply(404, "Unknown face")
+            assets = Path(__file__).parent / "mobile-native/app/src/main/res/drawable-nodpi"
+            image = "jewel_case.png" if name == "case" else f"calendar_{name}.png"
+            return self.reply(200, (assets / image).read_bytes(), "image/png")
         if self.command == "GET" and self.path in ("/clock-world", "/clock-kubeon.otf"):
             assets = Path(__file__).parent / "mobile-native/app/src/main"
             path, mime = ((assets / "assets/world", "text/plain") if self.path == "/clock-world"

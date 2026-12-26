@@ -113,7 +113,7 @@ internal fun AlbumTile(reading: Reading, face: String, accent: Color, label: Str
         Box(M.fillMaxSize().graphicsLayer { translationX = offset * size.width }
             .background(Color.Black), Alignment.Center) {
             when (face) {
-                "case" -> JewelCase(art, accent, offset)
+                "case", "spin" -> JewelCase(art, accent, offset, face == "spin" && playing)
                 "vinyl" -> Vinyl(reading, title, accent, offset)
                 else -> AlbumArt(art, accent)
             }

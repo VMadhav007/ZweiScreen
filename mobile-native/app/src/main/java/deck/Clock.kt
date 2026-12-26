@@ -167,13 +167,37 @@ fun Alerts(active: Boolean) {
 }
 
 @Composable
-fun Clock(full: Boolean, dockVisible: Boolean, expand: (Boolean) -> Unit, initialTab: Int = 0,
-          openSettings: Boolean = false) {
+fun Clock(full: Boolean, expand: (Boolean) -> Unit, openSettings: Boolean = false) {
+    var settings by rememberSaveable(openSettings) { mutableStateOf(openSettings) }
+    Box(M.fillMaxSize().padding(bottom = if (full) 0.dp else 48.dp)) {
+        Faces(full, toggleDock = { expand(!full) }, settings = { settings = true })
+    }
+    if (settings && Active.current) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { settings = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Column(M.padding(12.dp).widthIn(max = 640.dp).fillMaxWidth()
+                .background(C.panel, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                .padding(16.dp), Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Txt("Clock settings", 20, C.text, body, M.weight(1f))
+                    Key("Done", "check") { settings = false }
+                }
+                Column(M.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    Arrangement.spacedBy(10.dp)) { FaceSettings() }
+            }
+        }
+    }
+}
+
+// These tools remain reachable from dedicated shortcuts, outside the face carousel.
+@Composable
+fun ClockTool(full: Boolean, dockVisible: Boolean, expand: (Boolean) -> Unit, tab: Int) {
     val vm = VM.current
     val ctx = LocalContext.current
     val p = Pref.current
-    var tab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
-    var settings by rememberSaveable(openSettings) { mutableStateOf(openSettings) }
+    var settings by rememberSaveable(tab) { mutableStateOf(false) }
     val titles = listOf("Time", "Stopwatch", "Alarm", "Pomodoro")
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -198,7 +222,7 @@ fun Clock(full: Boolean, dockVisible: Boolean, expand: (Boolean) -> Unit, initia
         Box(
             M.weight(1f)
                 .fillMaxWidth()
-                .then(if (full && tab != 0) M.clickable { expand(false) } else M),
+                .then(if (full) M.clickable { expand(false) } else M),
             Alignment.Center,
         ) {
             if (settings) {
@@ -211,7 +235,6 @@ fun Clock(full: Boolean, dockVisible: Boolean, expand: (Boolean) -> Unit, initia
                     Arrangement.spacedBy(8.dp),
                 ) {
                     when (tab) {
-                        0 -> FaceSettings()
                         1 -> {
                             Toggle("Show hundredths", "hundredths", true)
                             Toggle("Show cumulative lap times", "totals", false)
@@ -232,11 +255,6 @@ fun Clock(full: Boolean, dockVisible: Boolean, expand: (Boolean) -> Unit, initia
                 }
             } else
                 when (tab) {
-                    0 -> Box(M.fillMaxSize().padding(top = when {
-                        full -> 0.dp
-                        dockVisible -> 52.dp
-                        else -> 46.dp
-                    })) { Faces(full) { expand(false) } }
                     1 -> Stopwatch(full)
                     2 -> {
                         val alarm = p.number("alarm")
@@ -270,19 +288,7 @@ fun Clock(full: Boolean, dockVisible: Boolean, expand: (Boolean) -> Unit, initia
         }
         if (!full)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                titles.forEachIndexed { i, title ->
-                    Key(
-                        title,
-                        listOf("clock", "stopwatch", "bell", "hourglass")[i],
-                        i == tab,
-                        m = M.size(48.dp),
-                        only = true, iconSize = 24,
-                    ) {
-                        settings = false
-                        tab = i
-                    }
-                }
-                Spacer(M.width(6.dp))
+                Txt(titles[tab], 16, m = M.align(Alignment.CenterVertically))
                 Key(titles[tab] + " settings", "sliders", settings, m = M.size(48.dp), only = true, iconSize = 24) {
                     settings = !settings
                 }

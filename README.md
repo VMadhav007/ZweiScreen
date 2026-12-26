@@ -12,22 +12,31 @@ Turn a spare Android phone into a control deck for Linux and Windows. The Androi
 | **Trackpad & monitor** | Move the pointer from your phone on GNOME or Windows and adjust brightness on a compatible Lenovo Legion R24e. |
 | **Clock & media** | Leave a fullscreen clock on your desk, start a Pomodoro, or display your own photos, GIFs, and videos. |
 
+## Clock and PC controls
+
+Clock opens fullscreen. Swipe up or down to change faces, hold the face to open settings, and tap to show or hide navigation.
+
+In the [local editor](http://127.0.0.1:8766/), add **PC volume** or **PC brightness** under **PC controls**. Select the checked pill and choose **Horizontal** or **Vertical** to turn the entire widget. Brightness requires a supported built-in display.
+
 ## Music widgets
 
 Open the [local editor](http://127.0.0.1:8766/), select **Now playing** or **Open Music** on a grid, then choose **Music face** and **Refresh phone**. Each widget remembers its own face.
 
+Swipe up or down inside a music, Date or Time widget to change its face. A **2 × 2** square shows the full artwork. [Date, time and city settings](docs/editor.md#switching-faces-on-the-phone)
+
+- **Jewel case** puts the current cover on a disc in a clear tray.
+- **Spinning case** rotates just the printed disc during playback.
 - **Album cover** keeps the original full-bleed artwork.
-- **Jewel case** puts the current cover on a disc in a clear tray. A square widget shows the case best.
 - **Vinyl** shows a cropped disc, artist, track and elapsed / total time. Wide tiles place the text beside the disc.
 
 Tap to play or pause. Swipe left for next or right for previous. Hold **Open Music** to enter the player. Use **Widget frame** to set the border and roundness. At 100%, squares become circles and rectangles have straight sides and semicircular ends.
 
 ## Installation
 
-Use the matching Android and desktop files for 1.7.5. [Customize your clock, swipe through tracks and resize widgets](docs/editor.md#custom-widgets).
+Use a matching APK and bridge from [GitHub Releases](https://github.com/VMadhav007/ZweiScreen/releases/latest). The filenames below are for a local 1.7.9 build. [Customize your clock, swipe through tracks and resize widgets](docs/editor.md#custom-widgets).
 
-1. **Phone** — Install [ZweiScreen-1.7.5.apk](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.5/ZweiScreen-1.7.5.apk) on Android 10 or later. In **Developer options**, enable **USB debugging**.
-2. **PC** — Extract [ZweiScreen-Bridge-1.7.5.zip](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.5/ZweiScreen-Bridge-1.7.5.zip) to a folder you’ll keep. Follow the Windows or Linux instructions below.
+1. **Phone** — Install **ZweiScreen-1.7.9.apk** on Android 10 or later. In **Developer options**, enable **USB debugging**.
+2. **PC** — Extract **ZweiScreen-Bridge-1.7.9.zip** to a folder you’ll keep. Follow the Windows or Linux instructions below.
 3. **Pair once** — Connect the phone with a USB data cable, accept the debugging prompt and open ZweiScreen. Unplug to switch to Wi-Fi. Plug it back in to use USB.
 
 ### Windows 10 or 11

@@ -1,10 +1,23 @@
 import copy
+import re
 import unittest
 
 import deck_layout as layout
 
 
 class WidgetSettingsTest(unittest.TestCase):
+    def test_compose_icon_commands(self):
+        # Compose reads adjacent SVG arc flags as one number. Check every group,
+        # including repeated arcs without a second command letter.
+        arity = dict(M=2, L=2, H=1, V=1, C=6, S=4, Q=4, T=2, A=7, Z=1)
+        for key, path in layout.NAV_ICONS.items():
+            for command, args in re.findall(r"([a-zA-Z])([^a-zA-Z]*)", path):
+                numbers = re.findall(r"[-+]?(?:\d*\.\d+|\d+\.?\d*)", args)
+                self.assertEqual(len(numbers) % arity[command.upper()], 0, key)
+                if command.upper() == "A":
+                    for flag in numbers[3::7] + numbers[4::7]:
+                        self.assertIn(flag, ("0", "1"), key)
+
     def setUp(self):
         tile = dict(x=0,y=0,w=2,h=2,action="Media",label="",color="Dock",radius=50,
                     border=3,borderColor="#faeeaa",widgetId="legacy_0_0",
@@ -33,6 +46,19 @@ class WidgetSettingsTest(unittest.TestCase):
             a.update(change)
             with self.assertRaises(ValueError):
                 layout.validate(self.data, {})
+
+    def test_calendar_faces_and_spin(self):
+        a,b = self.page["tiles"]
+        for tile in (a,b):
+            del tile["crops"]
+        b.update(action="Now playing", musicFace="spin")
+        for action in ("Date", "Time"):
+            for face in ("classic", "blocks", "circuit", "blue", "orbit", "coral", "weekday"):
+                a.update(action=action, calendarFace=face)
+                layout.validate(self.data, {})
+        a["calendarFace"]="bogus"
+        with self.assertRaises(ValueError):
+            layout.validate(self.data, {})
 
     def test_slider_steps(self):
         for percent in range(101):

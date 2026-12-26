@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.dp
 
 // Native actions that don't have a counterpart in the demo.
 internal val utilityPaths = mapOf(
+    "map-pin" to "M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0zM15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
+    "palette" to "M12 2a10 10 0 1 0 0 20q3 0 2-3t2-4h2q4 0 4-4Q21 2 12 2zM7 9h.5M11 6h.5M16 7h.5M6 14h.5",
+    "lyrics" to "M3 5h9M3 10h7M3 15h5M16 17V5l5 2M16 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
     "refresh" to "M20 10a8 8 0 1 0-1 7M20 4v6h-6",
     "note" to "M4 3h16v12l-6 6H4zM14 21v-6h6M8 8h8M8 11h5",
     "display-spark" to "M3 5h11M3 5v13h18v-6M9 21h6M18 2v8m-4-4h8",

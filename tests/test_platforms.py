@@ -69,6 +69,13 @@ assert 'winrt' not in sys.modules and 'gi' not in sys.modules
                 labels = {item["label"] for item in data["shortcuts"]}
                 self.assertTrue({"Files", "Mute", "Wi-Fi", "Bluetooth", "Snip"} <= labels)
                 self.assertEqual(request("/launch", {"app": "Lock", "token": "wrong"})[0], 403)
+                with patch.object(zweiscreen.backlight, "state", return_value={"brightness": .6}) as adjust:
+                    self.assertEqual(request("/brightness", {"value": ".6", "token": "bad"})[0], 403)
+                    adjust.assert_not_called()
+                    self.assertEqual(request("/brightness"), (200, {"brightness": .6}))
+                    adjust.assert_called_once_with()
+                    self.assertEqual(request("/brightness", {"value": ".6", "token": "test"})[0], 200)
+                    adjust.assert_called_with(.6)
                 for path in ("/pair", "/approve"):
                     self.assertEqual(request(path, {"token": "test"})[0], 404)
                 for extra in ({"Origin": "https://example.org"}, {"Host": "other"}):

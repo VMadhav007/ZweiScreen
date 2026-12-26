@@ -281,7 +281,10 @@ fun Library(kind: String, selection: String = kind, close: () -> Unit) {
                 }
             }
         }
-        if (remove != "") {
+    }
+    if (remove.isNotEmpty()) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { remove = "" }) {
+            Column(M.frame(C.panel, C.edge).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             Txt("Delete the ZweiScreen copy of " + name(remove) + "?", 14, C.danger, lines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Key("Delete") {
@@ -299,6 +302,7 @@ fun Library(kind: String, selection: String = kind, close: () -> Unit) {
                     remove = ""
                 }
                 Key("Cancel") { remove = "" }
+            }
             }
         }
     }
@@ -390,6 +394,17 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
     val ctx = LocalContext.current
     val texture = remember { TextureView(ctx).apply { alpha = 0f } }
     var failed by remember { mutableStateOf(false) }
+    var videoAspect by remember { mutableFloatStateOf(0f) }
+    fun updateTransform() {
+        val w = texture.width
+        val h = texture.height
+        if (w <= 0 || h <= 0 || videoAspect <= 0f) return
+        val ratio = videoAspect * h / w
+        texture.setTransform(android.graphics.Matrix().apply {
+            setScale(if (fit) min(1f, ratio) else max(1f, ratio),
+                if (fit) min(1f, 1 / ratio) else max(1f, 1 / ratio), w / 2f, h / 2f)
+        })
+    }
     val player = remember {
         val buffer =
             DefaultLoadControl.Builder()
@@ -417,24 +432,9 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
                     }
 
                     override fun onVideoSizeChanged(videoSize: VideoSize) {
-                        texture.post {
-                            if (texture.height > 0 && videoSize.height > 0) {
-                                val ratio =
-                                    videoSize.width.toFloat() * texture.height /
-                                        videoSize.height /
-                                        texture.width.coerceAtLeast(1)
-                                texture.setTransform(
-                                    android.graphics.Matrix().apply {
-                                        setScale(
-                                            if (fit) min(1f, ratio) else max(1f, ratio),
-                                            if (fit) min(1f, 1 / ratio) else max(1f, 1 / ratio),
-                                            texture.width / 2f,
-                                            texture.height / 2f,
-                                        )
-                                    }
-                                )
-                            }
-                        }
+                        videoAspect = if (videoSize.height > 0)
+                            videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height else 0f
+                        updateTransform()
                     }
                 }
             )
@@ -447,7 +447,13 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
         }
     }
     DisposableEffect(player) {
+        // The poster can finish decoding after ExoPlayer reports its size.
+        // Reapply the transform when the saved crop changes the texture bounds.
+        val listener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateTransform() }
+        texture.addOnLayoutChangeListener(listener)
+        updateTransform()
         onDispose {
+            texture.removeOnLayoutChangeListener(listener)
             if (!muted) positions[file.name] = player.currentPosition
             player.clearVideoTextureView(texture)
             player.release()

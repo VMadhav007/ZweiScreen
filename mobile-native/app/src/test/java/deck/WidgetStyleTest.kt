@@ -5,6 +5,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WidgetStyleTest {
+    @Test fun faceCyclesAndWeather() {
+        assertEquals("spin", nextFace(musicFaces, "case", 1))
+        assertEquals("vinyl", nextFace(musicFaces, "case", -1))
+        assertEquals("classic", nextFace(calendarFaces, "weekday", 1))
+        assertEquals(Weather(-3, 71, "7:45"), weatherData(JSONObject("""{"current":{"temperature_2m":-3.2,"weather_code":71},"daily":{"sunrise":["2026-12-23T07:45"]}}""")))
+        for (day in java.time.DayOfWeek.values()) assertEquals(day.name.lowercase(), weekdayLines(day.name.lowercase()).joinToString(""))
+    }
     @Test fun fullRoundnessFitsBothOrientations() {
         for ((w,h) in listOf(210f to 178f, 178f to 210f)) {
             val circle = frameSize(w,h,true,50f)
@@ -23,7 +30,7 @@ class WidgetStyleTest {
           "tiles":[{"action":"Now playing","label":"","color":"Dock","x":0,"y":0,"w":2,"h":2},
           {"action":"Open Music","label":"","color":"Dock","x":2,"y":0,"w":2,"h":2,"musicFace":"case"},
           {"action":"Now playing","label":"","color":"Dock","x":4,"y":0,"w":2,"h":2,"musicFace":"vinyl"}]}]}""")).single()
-        assertEquals(listOf("cover", "case", "vinyl"), page.tiles.map { it.musicFace })
+        assertEquals(listOf("case", "case", "vinyl"), page.tiles.map { it.musicFace })
     }
 
     @Test fun navigationSymbolsParse() {

@@ -27,18 +27,74 @@ internal fun AlbumArt(art: String, accent: Color) {
     key(art) { Cover(art, M.fillMaxSize()) }
 }
 
+// Recover the moulded plastic and glare from the green disc in the tray photo.
+// Green is around 180 on the flat print surface. Brighter and darker pixels
+// carry the highlights and shadows, and blue picks up the white latch.
+private fun caseLight(highlight: Boolean): ColorFilter {
+    val tone = if (highlight) 255f else 0f
+    val gain = if (highlight) 3.1f else -1.65f
+    val level = if (highlight) 184f else 171f
+    return ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+        0f, 0f, 0f, 0f, tone,
+        0f, 0f, 0f, 0f, tone,
+        0f, 0f, 0f, 0f, tone,
+        0f, gain, if (highlight) .8f else 0f, 0f, -level * gain
+    )))
+}
+
 @Composable
-internal fun JewelCase(art: String, accent: Color, travel: Float) {
-    Box(M.aspectRatio(1f), Alignment.Center) {
-        // The supplied tray stays stationary relative to the rotating artwork.
-        Image(painterResource(R.drawable.jewel_case), null, M.fillMaxSize(),
-            colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
-        Disc(art, accent, travel, M.fillMaxSize(.864f), true)
+internal fun JewelCase(art: String, accent: Color, travel: Float, spinning: Boolean) {
+    val angle = remember { mutableFloatStateOf(0f) }
+    val active = Active.current
+    LaunchedEffect(active, spinning) {
+        if (active && spinning) {
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                angle.floatValue = (angle.floatValue + (now - last) * 3e-8f) % 360f
+                last = now
+            }
+        }
+    }
+    val tray = painterResource(R.drawable.jewel_case)
+    val neutral = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
+    val light = remember { caseLight(true) }
+    val shade = remember { caseLight(false) }
+    BoxWithConstraints(M.aspectRatio(1f).clipToBounds(), Alignment.Center) {
+        val photo = M.requiredSize(maxWidth)
+        // All layers share the original photograph's 736px coordinate system.
+        // Keep the case, latch and spindle fixed while the printed disc turns.
+        Box(M.fillMaxSize().graphicsLayer { scaleX = 1.027f; scaleY = 1.027f }, Alignment.Center) {
+            Image(tray, null, M.fillMaxSize(), colorFilter = neutral)
+            Box(M.fillMaxSize(634f / 736f).clip(CircleShape)
+                .background(Color.Black).graphicsLayer { rotationZ = angle.floatValue + travel * 95f }, Alignment.Center) {
+                AlbumArt(art, accent)
+            }
+            Box(M.fillMaxSize(634f / 736f).clip(CircleShape), Alignment.Center) {
+                for (filter in listOf(shade, light)) {
+                    Image(tray, null, photo, colorFilter = filter)
+                }
+                Canvas(M.fillMaxSize()) {
+                    val r = size.minDimension / 2
+                    val clear = Color.Transparent
+                    val shine = Color.White.copy(.34f)
+                    drawCircle(Brush.sweepGradient(0f to shine, .035f to clear,
+                        .38f to clear, .435f to Color.White.copy(.16f), .46f to clear,
+                        .935f to clear, .982f to Color.White.copy(.10f), 1f to shine))
+                    drawCircle(Color.Black.copy(.30f), r * .975f, style = Stroke(r * .045f))
+                    drawCircle(Color.White.copy(.68f), r * .985f, style = Stroke(r * .006f))
+                    drawCircle(Color.White.copy(.35f), r * .953f, style = Stroke(r * .006f))
+                }
+            }
+            Box(M.fillMaxSize(184f / 736f).clip(CircleShape), Alignment.Center) {
+                Image(tray, null, photo, colorFilter = neutral)
+            }
+        }
     }
 }
 
 @Composable
-private fun Disc(art: String, accent: Color, travel: Float, modifier: Modifier, dark: Boolean) {
+private fun Disc(art: String, accent: Color, travel: Float, modifier: Modifier) {
     Box(modifier.clip(CircleShape).background(Color(0xff242428)), Alignment.Center) {
         Box(M.fillMaxSize().graphicsLayer { rotationZ = travel * 95f }, Alignment.Center) {
             AlbumArt(art, accent)
@@ -54,10 +110,10 @@ private fun Disc(art: String, accent: Color, travel: Float, modifier: Modifier, 
                 drawCircle(white.copy(.16f), r * (.94f + i * .011f), style = Stroke(r * .003f))
             }
             drawCircle(white.copy(.62f), r * .995f, style = Stroke(r * .008f))
-            drawCircle(if (dark) Color(0xff101117) else Color(0xffa4a5b2), r * .287f)
+            drawCircle(Color(0xffa4a5b2), r * .287f)
             drawCircle(white.copy(.65f), r * .28f, style = Stroke(r * .006f))
             drawCircle(white.copy(.4f), r * .17f, style = Stroke(r * .024f))
-            drawCircle(if (dark) black else Color(0xffdedbd7), r * .14f)
+            drawCircle(Color(0xffdedbd7), r * .14f)
             drawCircle(white.copy(.85f), r * .14f, style = Stroke(r * .005f))
         }
     }
@@ -84,7 +140,7 @@ internal fun Vinyl(reading: Reading, title: String, accent: Color, travel: Float
         val font = with(androidx.compose.ui.platform.LocalDensity.current) { (side * .059f).toSp() }
         val disc = if (wide) M.align(Alignment.CenterStart).offset(x = -side * .48f)
                    else M.align(Alignment.TopCenter).offset(y = -side * .48f)
-        Disc(data.s("art"), accent, travel, disc.requiredSize(side).shadow(side * .05f, CircleShape), false)
+        Disc(data.s("art"), accent, travel, disc.requiredSize(side).shadow(side * .05f, CircleShape))
         val info = if (wide) M.padding(start = side * .53f, end = side * .18f)
                    else M.padding(top = side * .52f, bottom = side * .05f)
         val line = M.widthIn(max = if (wide) maxWidth * .7f else maxWidth * .76f)

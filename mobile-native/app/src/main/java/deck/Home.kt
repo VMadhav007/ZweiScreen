@@ -99,15 +99,21 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
         )
     LaunchedEffect(pager.settledPage) {
         vm.feedback = ""
-        if (pager.settledPage != destination) destination = -1
-        if (full != kindAt(pager.settledPage)) full = -1
+        if (pager.settledPage != destination)
+            destination = -1
+        val kind = kindAt(pager.settledPage)
+        if (kind == 2 && (destination < 0 || clockTab(shortcut) == 0)) full = 2
+        else if (full != kind) full = -1
     }
     BackHandler(destination >= 0) {
         destination = -1
         reveal()
         if (origin in pages.indices) scope.launch { pager.scrollToPage(origin) }
     }
-    BackHandler(menu || full >= 0 || !shown) { if (menu) menu = false else reveal() }
+    BackHandler(menu || full >= 0 || !shown) { if (menu) menu = false else {
+            if (shortcut == "Lyrics") destination = -1
+            reveal()
+        } }
     // React Native SafeAreaView retains the landscape navigation inset in immersive mode.
     val safeSides = WindowInsets.displayCutout.union(WindowInsets.navigationBarsIgnoringVisibility)
         .only(WindowInsetsSides.Horizontal)
@@ -157,11 +163,18 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                     Alignment.Center,
                 ) {
                     fun open(action: String) {
-                        if (action == "Media library") sheet = "media"
+                        if (action == "Lyrics") {
+                            origin = position
+                            shortcut = action
+                            destination = position
+                            full = 1
+                        } else if (action == "Media library") sheet = "media"
                         else {
                             origin = position
                             shortcut = action
-                            val target = pages.indexOfFirst { it.kind == shortcutKind(action) }
+                            val target = if (clockTab(action) > 0) -1
+                                else pages.indexOfFirst { it.kind == shortcutKind(action) }
+                            if (target < 0 && shortcutKind(action) == 2 && clockTab(action) == 0) full = 2
                             destination = if (target < 0) position else target
                             if (target >= 0) scope.launch { pager.scrollToPage(target) }
                         }
@@ -173,8 +186,9 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                             val action = if (position == destination) shortcut else ""
                             key(action) {
                                 CompositionLocalProvider(OriginalClockFonts provides true) {
-                                    Clock(expanded, visible, ::expand, clockTab(action),
-                                        openSettings = action == "Time")
+                                    val tool = clockTab(action)
+                                    if (tool == 0) Clock(expanded, ::expand, openSettings = action == "Time")
+                                    else ClockTool(expanded, visible, ::expand, tool)
                                 }
                             }
                         }
@@ -265,7 +279,14 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                         Alignment.CenterHorizontally,
                     ) {
                         Icon(page.navIcon.ifBlank { icons.getOrElse(page.kind) { "grid" } }, 20, tabInk)
-                        if (!compact) Txt(name, if (C.cut) 13 else 10, if (C.styled) tabInk else C.muted)
+                        val font = if (C.cut) 13 else 10
+                        val labelSize = if (compact) minOf(font.toFloat(),
+                            tab.value / (.58f * name.length.coerceAtLeast(1))).coerceAtLeast(8f) else font.toFloat()
+                        BasicText(name, style = androidx.compose.ui.text.TextStyle(
+                            color = if (C.styled) tabInk else C.muted,
+                            fontFamily = if (C.cut) deckCut else body,
+                            fontSize = with(LocalDensity.current) { labelSize.dp.toSp() }),
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
                 Spacer(M.width(2.dp))
@@ -324,14 +345,14 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 exit = fadeOut(tween(80)),
             ) {
                 Column(M.frame(C.panel, C.edge).padding(4.dp)) {
-                    listOf("Themes" to "sun", "Background settings" to "sliders")
+                    listOf("Themes" to "palette", "City" to "map-pin", "Background settings" to "sliders")
                         .forEach { (name, icon) ->
                             Row(
                                 M.width(226.dp)
                                     .height(44.dp)
                                     .clickable {
                                         menu = false
-                                        sheet = if (name == "Themes") "themes" else "background"
+                                        sheet = when (name) { "Themes" -> "themes"; "City" -> "city"; else -> "background" }
                                     }
                                     .padding(horizontal = 12.dp),
                                 Arrangement.spacedBy(10.dp),
@@ -345,6 +366,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
             }
         }
         when (sheet) {
+            "city" -> CitySettings { sheet = "" }
             "themes" -> Themes { sheet = "" }
             "media" -> Library("media", widgetSelection) {
                 widgetSelection = "media"

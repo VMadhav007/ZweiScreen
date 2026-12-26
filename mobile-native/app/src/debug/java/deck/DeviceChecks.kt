@@ -36,6 +36,16 @@ class DeviceChecks : Instrumentation() {
                 finish(-1, report)
                 return
             }
+            if (args.getString("tasks") == "true") {
+                checkTasks(report)
+                finish(-1, report)
+                return
+            }
+            if (args.getString("calendar") == "true") {
+                checkCalendar(report)
+                finish(-1, report)
+                return
+            }
             if (args.getString("album") == "true") {
                 checkAlbum(report)
                 finish(-1, report)
@@ -88,7 +98,7 @@ class DeviceChecks : Instrumentation() {
                 swipe(710, 448, 710, 64)
                 capture("face$it")
             }
-            tap(1050, 535)
+            // Clock is already fullscreen when selected.
             capture("full")
             tap(750, 300)
             tap(802, 644)
@@ -142,9 +152,84 @@ class DeviceChecks : Instrumentation() {
         report.putString("grid", "Captured 8 x 4 grid before, during and after full screen")
     }
 
+    private fun checkTasks(report: Bundle) {
+        check(targetContext.packageName.endsWith(".qa"))
+        val reading = Reading(JSONObject("""{"count":1,"groups":[{"name":"Sample task","members":[
+            {"name":"Sample task","pid":12345,"start":99,"endable":true}]}]}"""))
+        screen = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        runOnMainSync {
+            val activity = screen as MainActivity
+            val model = androidx.lifecycle.ViewModelProvider(activity)[Deck::class.java]
+            activity.setContent {
+                CompositionLocalProvider(VM provides model, Link provides Bridge(1)) {
+                    Processes(reading)
+                }
+            }
+        }
+        sleep(1600)
+        fun find(text: String): android.view.accessibility.AccessibilityNodeInfo {
+            // Compose exposes virtual children. Some Android versions do not index
+            // them for findAccessibilityNodeInfosByText.
+            fun match(node: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {
+                if (node.text?.contains(text) == true || node.contentDescription?.contains(text) == true) return node
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    match(child)?.let { return it }
+                }
+                return null
+            }
+            repeat(24) {
+                val root = uiAutomation.rootInActiveWindow
+                if (root?.packageName?.toString() == targetContext.packageName)
+                    match(root)?.let { return it }
+                sleep(150)
+            }
+            error("Missing task control $text")
+        }
+        fun click(text: String) {
+            var node = find(text)
+            while (!node.isClickable) node = checkNotNull(node.parent)
+            check(node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+            sleep(900)
+        }
+        capture("tasks")
+        click("Sample task")
+        find("PID 12345")
+        click("Force kill")
+        find("Unsaved work")
+        click("Cancel")
+        find("Force kill")
+        report.putString("tasks", "Task dialog, PID, force confirmation and cancel passed")
+    }
+
+    private fun checkCalendar(report: Bundle) {
+        check(targetContext.packageName.endsWith(".qa"))
+        screen = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        runOnMainSync {
+            (screen as MainActivity).setContent {
+                val now = java.time.ZonedDateTime.parse("2026-12-23T14:32:00+05:30")
+                Column(M.fillMaxSize()) {
+                    calendarFaces.drop(1).chunked(3).forEach { row ->
+                        Row(M.weight(1f)) {
+                            row.forEach { face ->
+                                Box(M.weight(1f)) { CalendarArtwork(face, now, "14:32", Weather(23,61,"7:46")) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        sleep(1800)
+        capture("calendar")
+        report.putString("calendar", "Six faces rendered")
+    }
+
     private fun checkAlbum(report: Bundle) {
         check(targetContext.packageName.endsWith(".qa"))
         val received = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val changes = java.util.concurrent.CopyOnWriteArrayList<Int>()
         val bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.rgb(23, 44, 89))
@@ -163,7 +248,7 @@ class DeviceChecks : Instrumentation() {
                 CompositionLocalProvider(Active provides true) {
                     HorizontalPager(rememberPagerState(1) { 3 }) { page ->
                         if (page == 1) Box(M.fillMaxSize(), Alignment.Center) {
-                            Box(M.fillMaxSize(.6f).frame(Ink.Black, C.line, clipContent = true)) {
+                            Box(M.fillMaxHeight(.9f).aspectRatio(1f).then(faceSwipe { changes.add(it) }).frame(Ink.Black, C.line, clipContent = true)) {
                                 AlbumTile(Reading(data), args.getString("face", "cover"), Ink(0xffff6644), "", false, false) { received.add(it) }
                             }
                         }
@@ -175,6 +260,9 @@ class DeviceChecks : Instrumentation() {
         val w = screen.window.decorView.width
         val y = screen.window.decorView.height / 2
         capture("album")
+        swipe(w/2, y*3/2, w/2, y/2)
+        swipe(w/2, y/2, w/2, y*3/2)
+        check(changes.toList() == listOf(1, -1)) { changes.toString() }
         swipe(w/3, y, w*2/3, y)
         swipe(w*2/3, y, w/3, y)
         tap(w/2, y)

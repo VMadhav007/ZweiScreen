@@ -205,7 +205,7 @@ body.expanded main{display:block}
  .properties>.line,.properties>#gridActions,.properties>#reset,.properties>label{grid-column:1/-1}
  #reset{margin:0}#hint svg{display:none}
  .appKey,.tile,.cell{border-radius:5px}
- .appKey{font-size:2.1cqw}#nav span{display:none}#nav svg{width:3.4cqw;height:3.4cqw}
+ .appKey{font-size:2.1cqw}#nav span{display:block;font-size:1.35cqw}#nav svg{width:3.4cqw;height:3.4cqw}
  .under,.under small{font-size:11px}dialog{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
@@ -341,9 +341,9 @@ body.expanded #stage:has(.native.dock) #hint .editWidget{display:inline-flex}
 #canvas .tileContent b{font-size:1.35em}
 #canvas .tileContent b.compactDate{font-size:1.1em}
 #canvas .tileContent b svg{width:1.55em;height:1.55em;display:block}
-#rotation{display:flex;gap:3px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:3px;margin:7px 0 14px}
-#rotation button{flex:1;padding:6px 0;border-radius:6px}
-#rotation button[aria-pressed=true]{background:var(--selected);color:var(--accent);font-weight:600}
+:is(#rotation,#sliderOrientation){display:flex;gap:3px;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:3px;margin:7px 0 14px}
+:is(#rotation,#sliderOrientation) button{flex:1;padding:6px 0;border-radius:6px}
+:is(#rotation,#sliderOrientation) button[aria-pressed=true]{background:var(--selected);color:var(--accent);font-weight:600}
 .swatches{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:275px;margin:-5px 0 16px}
 .swatches button{padding:0;aspect-ratio:1;border-radius:50%;background:var(--sample);border:1px solid #0002}
 .swatches button:hover:not(:disabled){background:var(--sample);transform:scale(1.1)}
@@ -470,13 +470,16 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1
   box-shadow:0 0 0 1px #fff9,0 3cqmin 8cqmin #0004;
 }
 #canvas [data-face="case"] .tileContent::before {
-  content:"";
-  width:96cqmin;
-  aspect-ratio:1;
-  border:2cqmin double #ddd;
-  border-radius:4cqmin;
-  box-shadow:inset 4cqmin 0 2cqmin #fff6;
+  content:""; position:absolute; width:103cqmin; aspect-ratio:1;
+  background:center/contain no-repeat url("/widget-face/case");
+  filter:grayscale(1);
 }
+#canvas [data-face="case"] .disc {width:88cqmin}
+.calendarPreview {width:100%;height:100%;object-fit:contain}
+@media (prefers-reduced-motion:no-preference) {
+  #canvas .spinning .disc {animation:rotateRecord 12s linear infinite}
+}
+@keyframes rotateRecord {to {transform:rotate(360deg)}}
 #canvas .albumTile[data-face="vinyl"] .tileContent {background:linear-gradient(#c4bfbb,#f4f2ef)}
 #canvas [data-face="vinyl"] .disc {width:100cqmin;top:-48cqmin}
 .trackInfo {position:absolute;top:59%;white-space:pre;text-align:center;color:#24211f;font:5.8cqmin/1.7 monospace}
@@ -484,3 +487,15 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1
   #canvas [data-face="vinyl"] .disc {top:0;left:-48cqmin}
   .trackInfo {top:auto;left:54cqmin;right:16cqmin}
 }
+#canvas .tile.pcSlider{border-radius:100vmax;background:#445064c0;overflow:hidden;border-color:#ffffff33}
+#canvas .tile.pcSlider:before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#e8e4dd33 0 8.333cqmin,transparent 8.333cqmin 16.667cqmin),
+             repeating-linear-gradient(0deg,#e8e4dd33 0 8.333cqmin,transparent 8.333cqmin 16.667cqmin)}
+#canvas .tile.pcSlider.selected{border-color:var(--accent)}
+#canvas .pcSlider .tileLabel{display:none}
+#canvas .pcSlider .tileContent{justify-content:flex-end;padding:14cqmin;box-sizing:border-box}
+#canvas .pcSlider .tileContent:before{content:"";position:absolute;inset:21cqmin 26cqmin 76cqmin;border-radius:100vmax;background:linear-gradient(#ffffff38 40%,#c1cfeb 40%)}
+#canvas .pcSlider b{display:grid;place-items:center;background:#293140;border-radius:50%;width:72cqmin;height:72cqmin}
+#canvas .pcSlider .tileContent b svg{width:38cqmin;height:38cqmin;color:white}
+#canvas .pcSlider.horizontal .tileContent{flex-direction:row;justify-content:flex-start}
+#canvas .pcSlider.horizontal .tileContent:before{inset:26cqmin 21cqmin 26cqmin 76cqmin;background:linear-gradient(to right,#c1cfeb 60%,#ffffff38 60%)}

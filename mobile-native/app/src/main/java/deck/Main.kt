@@ -492,7 +492,7 @@ fun Icon(name: String, size: Int = 22, color: Color = C.text, badge: Boolean = f
         return
     }
     val theme = AppTheme.from(Pref.current)
-    if (theme != AppTheme.Dark) {
+    if (theme != AppTheme.Dark || name in listOf("map-pin", "palette", "lyrics")) {
         ThemeIcon(theme, name, size, color, badge)
         return
     }
@@ -541,14 +541,23 @@ fun Key(
 
 @Composable
 fun Field(
-    label: String, value: String, secret: Boolean = false,
+    label: String, value: String, secret: Boolean = false, placeholder: String = "",
     change: (String) -> Unit,
 ) {
     Txt(label, 12, C.muted, mono)
     BasicTextField(
         value,
         change,
-        M.fillMaxWidth().frame(C.panel, C.edge).padding(10.dp),
+        M.fillMaxWidth().then(if (placeholder.isEmpty()) M.frame(C.panel, C.edge)
+            else M.background(C.raised, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                .border(1.dp, C.text.copy(alpha = .65f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)))
+            .padding(12.dp),
+        decorationBox = { input ->
+            Box {
+                if (value.isEmpty() && placeholder.isNotEmpty()) Txt(placeholder, 15, C.muted, mono)
+                input()
+            }
+        },
         singleLine = true,
         textStyle = TextStyle(color = C.text, fontFamily = mono, fontSize = 16.sp),
         cursorBrush = SolidColor(C.red),
