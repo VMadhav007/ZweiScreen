@@ -1,12 +1,52 @@
-# ZweiScreen on Windows
+# Install ZweiScreen on Windows
 
-The bridge targets Windows 10 22H2 and Windows 11 on x64. Windows hardware validation is pending. Run it as your normal signed-in desktop user. Linux keeps its existing commands and dependencies.
+Use a 64-bit Windows 11 PC or Windows 10 22H2, an Android 10 or newer phone, and a USB cable that carries data. You need internet access during installation. Allow about 15 minutes. The **bridge** is the program that connects your phone to your PC.
+
+## 1. Download both parts
+
+1. On your PC, open [ZweiScreen Releases](https://github.com/VMadhav007/ZweiScreen/releases/latest). Expand **Assets** and download the file named **ZweiScreen-Bridge-…zip**. Skip the two **Source code** downloads.
+2. In File Explorer, open **Downloads**, right-click the ZIP and choose **Extract All**. Choose a permanent folder under Documents. Open the extracted folder until you see **install-windows.cmd**. If extensions are hidden, enable **View → Show → File name extensions**.
+3. On your phone, open the same release and download **ZweiScreen-…apk**. Tap the download to install it. If Android asks, allow installation from your browser for this step, then turn that permission off again. Open ZweiScreen.
+
+## 2. Install Python and the USB tools
+
+1. Download the [Python 3.12.10 Windows installer (64-bit)](https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe). Run it, keep the **py launcher** enabled, select **Add python.exe to PATH** and choose **Install Now**.
+2. Download [SDK Platform-Tools for Windows](https://developer.android.com/tools/releases/platform-tools). Extract the ZIP. Move the inner **platform-tools** folder to your user folder. Check that opening it shows **adb.exe**, the tool Windows uses to talk to Android.
+3. Click the File Explorer address bar while inside that folder and copy the full path. Search Start for **Edit environment variables for your account**. Under **User variables**, select **Path → Edit → New**. Paste the folder path and click **OK** in each window.
+4. Close any old terminals. Open the extracted ZweiScreen bridge folder, type `powershell` in its address bar and press Enter. Run each line separately.
+
+```powershell
+py -3.12 --version
+adb version
+```
+
+Expect Python 3.12.x and Android Debug Bridge version information. If a command is missing, check the launcher or the Path entry above, then open a fresh PowerShell window.
+
+## 3. Connect your phone
+
+1. On Android, go to **Settings → About phone** and tap **Build number** seven times. On Samsung, look under **Software information**. Enter your phone PIN if prompted.
+2. Search Settings for **Developer options**. Turn on **USB debugging**. Leave wireless debugging off.
+3. Connect your unlocked phone to the PC. In PowerShell run `adb devices`. Accept **Allow USB debugging** on the phone only for a computer you trust. Run the command again. Look for a single serial number followed by `device`.
+4. If you see `unauthorized`, unlock the phone and accept the prompt. If the list is empty, try **File transfer** in the phone’s USB menu, another data cable or port, then the [manufacturer’s USB driver](https://developer.android.com/studio/run/oem-usb).
+
+## 4. Start the bridge and check it
+
+Double-click **install-windows.cmd** in the extracted folder as your normal user. Wait while it downloads packages and creates a private Python folder called `.venv`. It starts the bridge and adds it to your sign-in programs. If Windows Firewall asks, allow access on trusted **Private** networks only.
+
+Open [the editor](http://127.0.0.1:8766/) on this PC. Open **Metrics** on the phone and check that PC readings appear. Click **Refresh phone** in the editor with the app open. To try Wi-Fi, put both devices on the same home network, then unplug the cable. Reconnect USB if readings stop. Avoid guest Wi-Fi and keep port 8766 local.
 
 ## First run
 
-Follow the [installation guide](../README.md#installation). Double-click **install-windows.cmd** as your regular user. It creates a local Python environment and adds **ZweiScreen.lnk** to your per-user Startup folder. The bridge and [editor](http://127.0.0.1:8766/) start together. The interactive session gives the bridge access to your mouse, audio and desktop apps.
+Press **Win + R**, enter `shell:startup` and look for **ZweiScreen**. Keep the extracted folder in place. If the editor won't load, open PowerShell there and run the following lines to stop automatic startup and see errors in the terminal.
 
-To check startup, press **Win + R**, enter `shell:startup` and look for **ZweiScreen**. If you move the folder, remove startup from the old folder first, then rerun the installer from the new location. For diagnostics, run `.\install-windows.cmd --remove` followed by `.\start-windows.cmd` in PowerShell. Keep that terminal open for manual use.
+```powershell
+.\install-windows.cmd --remove
+.\start-windows.cmd
+```
+
+Keep the window open during manual use. Press **Ctrl+C** to stop, then double-click **install-windows.cmd** to restore automatic startup. For USB only, use `.\start-windows.cmd --usb` for the manual launch.
+
+**Update or uninstall.** Run `.\install-windows.cmd --remove` from the original folder first. To update, extract the new bridge, install the APK from the same release, run the installer again and reconnect USB. To uninstall, delete the extracted bridge folder after removal and uninstall the Android app. Turn off USB debugging if you no longer use it. [Pairing and connection help](guide.md#connection-help)
 
 ## What Windows provides
 
@@ -20,7 +60,7 @@ To check startup, press **Win + R**, enter `shell:startup` and look for **ZweiSc
 
 ## Verify on a Windows PC
 
-After first launch, run the following in PowerShell from the same directory. These checks read counters and radio inventory without changing the desktop.
+For developers with a source checkout containing the tests folder, run the following in PowerShell after setup. The release ZIP may omit tests.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v

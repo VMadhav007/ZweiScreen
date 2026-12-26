@@ -115,5 +115,6 @@ class TransportTests(unittest.TestCase):
                 with patch("usb.subprocess.run"), patch("wifi.pair"):
                     usb.switch(active, bridge, "phone", True)
                 self.assertEqual(client.sock.recv(1), b"")
+            # Windows retries refused TCP connections before returning WSAECONNREFUSED.
             with self.assertRaises(ConnectionRefusedError):
-                socket.create_connection(("127.0.0.1", port), 1)
+                socket.create_connection(("127.0.0.1", port), 8)

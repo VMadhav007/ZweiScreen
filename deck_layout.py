@@ -58,7 +58,7 @@ def require(condition):
         raise ValueError("Invalid layout. Check page names, widget sizes and overlaps.")
 
 
-NAV_ICONS = json.loads((Path(__file__).parent / "mobile-native/app/src/main/assets/navigation.json").read_text())
+NAV_ICONS = json.loads((Path(__file__).parent / "mobile-native/app/src/main/assets/navigation.json").read_text(encoding="utf-8"))
 
 
 def validate_crops(crops):

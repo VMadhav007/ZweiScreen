@@ -33,29 +33,12 @@ Tap to play or pause. Swipe left for next or right for previous. Hold **Open Mus
 
 ## Installation
 
-Use a matching APK and bridge from [GitHub Releases](https://github.com/VMadhav007/ZweiScreen/releases/latest). The filenames below are for a local 1.7.9 build. [Customize your clock, swipe through tracks and resize widgets](docs/editor.md#custom-widgets).
+Choose the guide for your computer. Each starts with the downloads and walks through phone setup, USB pairing, Wi-Fi, troubleshooting and removal.
 
-1. **Phone** — Install **ZweiScreen-1.7.9.apk** on Android 10 or later. In **Developer options**, enable **USB debugging**.
-2. **PC** — Extract **ZweiScreen-Bridge-1.7.9.zip** to a folder you’ll keep. Follow the Windows or Linux instructions below.
-3. **Pair once** — Connect the phone with a USB data cable, accept the debugging prompt and open ZweiScreen. Unplug to switch to Wi-Fi. Plug it back in to use USB.
+- **[Install on Windows 10 or 11](docs/windows.md)** — 64-bit Windows, Python 3.12 and Android Platform Tools.
+- **[Install on Linux](docs/linux.md)** — Ubuntu or Debian with a systemd desktop session.
 
-### Windows 10 or 11
-
-Install [Python 3.12 x64](https://www.python.org/downloads/windows/) with the Python launcher and [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools). Add the folder containing `adb.exe` to your PATH. Double-click **install-windows.cmd** in the extracted folder. The first run downloads dependencies.
-
-The installer starts ZweiScreen now and adds a shortcut to your Windows Startup folder. It runs in your signed-in desktop session without a terminal. [Windows details](docs/windows.md)
-
-### Linux (Ubuntu or Debian with systemd)
-
-Open a terminal in the extracted folder containing `startup.py` and run the following commands.
-
-```sh
-sudo apt update
-sudo apt install python3 adb python3-cryptography python3-gi python3-pil
-sh install-linux.sh
-```
-
-The last command installs and starts a systemd user service. Run it as your regular desktop user. [Optional Linux integrations](docs/guide.md)
+Use an Android 10 or newer phone and a USB data cable for the first connection. Download the **APK** for your phone and the **Bridge ZIP** for your PC from the same [published release](https://github.com/VMadhav007/ZweiScreen/releases/latest). The source on main includes Android 1.7.10 and editor changes that may be ahead of the published downloads. [Build Android from source](mobile-native/README.md) · [Customize widgets](docs/editor.md#custom-widgets)
 
 ### Automatic USB and Wi-Fi
 
