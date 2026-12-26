@@ -94,7 +94,7 @@ internal fun clockAlpha(brightness: Float) = brightness.coerceIn(0f, 1f)
 fun two(n: Int) = n.toString().padStart(2, '0')
 
 @Composable
-fun FaceSettings() {
+fun FaceSettings(pickColor: () -> Unit) {
     val p = Pref.current
     val vm = VM.current
     val bridge = Link.current
@@ -108,11 +108,11 @@ fun FaceSettings() {
     if (faces[faceIndex(p["face"])] == "Kubeon")
         Txt("Typography Kubeon by Aexcos", 12, C.muted)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Txt("Clock color", 16, C.text, pixel)
-        hexInk(p["ink"])?.let { color ->
-            Spacer(M.size(18.dp).background(color))
-            Txt(p["ink"].orEmpty().uppercase(), 13, C.text, mono)
-        }
+        Txt("Clock color", 16, C.text, pixel, M.weight(1f))
+        val ink = currentClockInk()
+        Spacer(M.size(24.dp).background(ink, androidx.compose.foundation.shape.CircleShape)
+            .border(1.dp, C.text.copy(.4f), androidx.compose.foundation.shape.CircleShape))
+        Key("Pick color", "palette", click = pickColor)
     }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -213,6 +213,7 @@ fun Faces(full: Boolean, toggleDock: () -> Unit, settings: () -> Unit) {
             M.fillMaxSize()
                 .alpha(clockAlpha(brightness))
                 .combinedClickable(
+                    hapticFeedbackEnabled = false,
                     onLongClickLabel = "Clock settings",
                     onLongClick = settings,
                     interactionSource = null,

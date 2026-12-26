@@ -6,6 +6,23 @@ import org.junit.Test
 
 class ClockTest {
     @Test
+    fun hexInputAcceptsOnlySixRgbDigitsWithOptionalHash() {
+        assertEquals("#00ABCD", clockHexInput(" 00abCd "))
+        assertEquals("#FFFFFF", clockHexInput("#ffffff"))
+        assertEquals("#000000", clockHexInput("#000000"))
+        for (invalid in listOf("", "#123", "#-12345", "##123456", "12345G", "ff123456"))
+            assertNull(clockHexInput(invalid))
+    }
+
+    @Test
+    fun pickerClampsDraggedCoordinates() {
+        assertEquals(0f, pickerFraction(-5f, 300), 0f)
+        assertEquals(.5f, pickerFraction(150f, 300), 0f)
+        assertEquals(1f, pickerFraction(350f, 300), 0f)
+        assertEquals(0f, pickerFraction(0f, 0), 0f)
+    }
+
+    @Test
     fun midnight() {
         val now = ZonedDateTime.parse("2026-12-31T23:59:00+05:30")
         assertEquals(now.toInstant().toEpochMilli() + 60000, nextAlarm(0, 0, now))

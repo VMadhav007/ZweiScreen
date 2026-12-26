@@ -80,13 +80,28 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
     var widgetSelection by remember { mutableStateOf("media") }
     var shown by rememberSaveable { mutableStateOf(true) }
     var full by rememberSaveable { mutableIntStateOf(-1) }
-    val visible = shown && full < 0
+    fun isFace(position: Int) = kindAt(position) == 2 &&
+        (position != destination || clockTab(shortcut) == 0)
+    // Only a tap, bottom swipe or Back should reveal navigation on a clock face.
+    var clockDock by remember(pager.settledPage) { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    fun clockSettings() {
+        clockDock = false
+        full = 2
+        sheet = "clock"
+        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+    }
+    val visible = shown && full < 0 && (!isFace(pager.settledPage) || clockDock)
     fun reveal() {
+        clockDock = isFace(pager.currentPage)
         full = -1
         shown = true
     }
     fun expand(on: Boolean) {
-        if (on) full = kindAt(pager.currentPage) else reveal()
+        if (on) {
+            clockDock = false
+            full = kindAt(pager.currentPage)
+        } else reveal()
     }
     val progress =
         animateFloatAsState(
@@ -102,7 +117,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
         if (pager.settledPage != destination)
             destination = -1
         val kind = kindAt(pager.settledPage)
-        if (kind == 2 && (destination < 0 || clockTab(shortcut) == 0)) full = 2
+        if (isFace(pager.settledPage)) full = 2
         else if (full != kind) full = -1
     }
     BackHandler(destination >= 0) {
@@ -121,9 +136,10 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
         active && kindAt(pager.settledPage) == 0 && !pager.isScrollInProgress && sheet == "")
     Box(M.fillMaxSize().background(C.bg), Alignment.Center) {
         Wallpaper(active && sheet == "" && full != 1 && full != 3, full == 1 || full == 3)
-        HorizontalPager(pager, M.fillMaxSize(), userScrollEnabled = full != 3 && full != 1) { position ->
+        HorizontalPager(pager, M.fillMaxSize(), userScrollEnabled = sheet.isEmpty() && full != 3 && full != 1) { position ->
             val page = pages[position]
             val index = kindAt(position)
+            val face = isFace(position)
             val expanded = full == index
             val on =
                 active && pager.settledPage == position && sheet == "" &&
@@ -132,7 +148,8 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 Box(
                     M.fillMaxSize()
                         .then(
-                            if (index == 6) M.windowInsetsPadding(WindowInsets.displayCutout)
+                            if (face) M.windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)
+                            else if (index == 6) M.windowInsetsPadding(WindowInsets.displayCutout)
                             else if (index == 3 || full == 1) M
                             else
                                 M.windowInsetsPadding(
@@ -140,6 +157,8 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                                 )
                         )
                         .graphicsLayer {
+                            // The clock fills the viewport even while the next page is still settling.
+                            if (face && (!clockDock || position != pager.settledPage)) return@graphicsLayer
                             val t = progress.value
                             if (index == 6) {
                                 // Keep the full grid measured once, centered above the moving dock.
@@ -176,7 +195,10 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                                 else pages.indexOfFirst { it.kind == shortcutKind(action) }
                             if (target < 0 && shortcutKind(action) == 2 && clockTab(action) == 0) full = 2
                             destination = if (target < 0) position else target
-                            if (target >= 0) scope.launch { pager.scrollToPage(target) }
+                            scope.launch {
+                                if (target >= 0) pager.scrollToPage(target)
+                                if (action == "Time") clockSettings()
+                            }
                         }
                     }
                     when (index) {
@@ -187,7 +209,8 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                             key(action) {
                                 CompositionLocalProvider(OriginalClockFonts provides true) {
                                     val tool = clockTab(action)
-                                    if (tool == 0) Clock(expanded, ::expand, openSettings = action == "Time")
+                                    if (tool == 0) Faces(true, toggleDock = { expand(visible) },
+                                        settings = ::clockSettings)
                                     else ClockTool(expanded, visible, ::expand, tool)
                                 }
                             }
@@ -238,7 +261,18 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                 .padding(8.dp)
                 .widthIn(max = 528.dp)
                 .fillMaxWidth()
-                .graphicsLayer { translationY = (1 - progress.value) * dockTravel.toPx() }
+                .graphicsLayer {
+                    // Move the dock away with the swipe instead of shrinking the incoming face.
+                    val incoming = pages.indices.firstOrNull {
+                        it != pager.settledPage && isFace(it) && abs(pager.getOffsetDistanceInPages(it)) < 1f
+                    }
+                    val amount = when {
+                        !clockDock && isFace(pager.settledPage) -> 0f
+                        incoming != null -> minOf(progress.value, abs(pager.getOffsetDistanceInPages(incoming)))
+                        else -> progress.value
+                    }
+                    translationY = (1 - amount) * (size.height + 12.dp.toPx())
+                }
                 .then(if (visible) swipe else M)
                 .then(if (C.style == AppTheme.Aura || C.style == AppTheme.Glow) {
                     val shell = androidx.compose.foundation.shape.RoundedCornerShape(25.dp)
@@ -318,7 +352,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
             Box(
                 M.align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(if (pages[pager.currentPage].kind == 2) 18.dp else 36.dp)
+                    .height(if (kindAt(pager.currentPage) == 2 && !isFace(pager.currentPage)) 18.dp else 36.dp)
                     .then(swipe),
                 Alignment.BottomCenter,
             ) {
@@ -366,6 +400,9 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
             }
         }
         when (sheet) {
+            "clock" -> CompositionLocalProvider(OriginalClockFonts provides true) {
+                ClockSettings { sheet = "" }
+            }
             "city" -> CitySettings { sheet = "" }
             "themes" -> Themes { sheet = "" }
             "media" -> Library("media", widgetSelection) {

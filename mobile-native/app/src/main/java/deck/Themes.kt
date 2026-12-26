@@ -53,7 +53,7 @@ private val pace = Dark.copy(style = AppTheme.Pace, bg = Color(0xff102334), pane
     raised = Color(0xff365268), red = Color(0xffc6ff32), green = Color(0xffbbf6e4))
 private val aura = Dark.copy(style = AppTheme.Aura, bg = Color(0xff0b0b0c), panel = Color(0xff141418),
     raised = Color(0xff34343a), red = Color(0xffffef78), green = Color(0xffffef78))
-private val block = Light.copy(style = AppTheme.Block, bg = Color(0xff56b6ff), panel = Color(0xffd6ff00),
+private val block = Light.copy(style = AppTheme.Block, bg = Color(0xffcddab7), panel = Color(0xffd6ff00),
     raised = Color(0xffbce4ff), red = Color.Black, text = Color.Black, muted = Color(0xff182a32))
 
 val AppTheme.palette: Palette
@@ -115,7 +115,10 @@ fun Themes(close: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(M.size(24.dp).background(palette.bg, CircleShape), Alignment.Center) {
-                                if (palette.modern) Spacer(M.size(14.dp).background(palette.tile(0), CircleShape))
+                                if (choice == AppTheme.Block) androidx.compose.foundation.Image(
+                                    androidx.compose.ui.res.painterResource(R.drawable.block_hazeglow), null,
+                                    M.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                else if (palette.modern) Spacer(M.size(14.dp).background(palette.tile(0), CircleShape))
                             }
                             Txt(choice.name, 17, m = M.weight(1f))
                             if (selected) Icon("check", 20, C.red)

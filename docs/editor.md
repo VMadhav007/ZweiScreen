@@ -2,7 +2,7 @@
 
 Open [the editor](http://127.0.0.1:8766/) on your PC. It starts with the bridge. You can design layouts while the phone is disconnected.
 
-1. Drag page names to reorder them. Rename or hide built-in screens. Select Dock to customize its buttons. Keep one to eight pages visible. The first visible page opens when a new layout loads.
+1. Drag page names to reorder them, or focus a page and press Shift with an arrow key. Rename or hide built-in screens. Select Dock to customize its buttons. Keep one to eight pages visible. The first visible page opens when a new layout loads.
 2. Select **New grid page**. The 8 × 4 grid guides placement. Pull an edge or corner to resize. Moving and resizing snap to nearby grid lines and widget edges. Green guides show the alignment. For exact spacing, enter **Left**, **Top**, **Width** and **Height** in cells. Arrow keys move by 0.01 cell, or hold Shift for 0.1. Drag an empty cell’s edge or select **Placeholder** to reserve space, then click it to choose a widget. Empty placeholders stay invisible on the phone. Swipe down on the dock to expand the whole panel and up from the bottom to bring it back. Use **Hide dock** and **Show dock** to preview both sizes.
 3. Click **Refresh phone** to save and apply your changes over USB or paired Wi-Fi. Open ZweiScreen within one minute. **Save layout** saves on the PC only. You can also refresh from the phone’s three-dot menu. Layouts are fetched only on request. The app stays in landscape. Turn the phone 180° to switch sides. Swipe from the edge to reveal Android controls temporarily. You can close the browser tab after saving. The phone caches the last layout. Desktop actions and live PC readings need the bridge.
 4. **Export** downloads the current draft as JSON. **Import** loads a validated draft. **Restore defaults** brings back the original six tabs. Save to apply either change. The PC stores the shared layout in `~/.zweiscreen/layout.json`. All phones using this bridge receive the same layout.
@@ -44,9 +44,11 @@ Install the matching Android app and bridge. New tiles use the textured Dock the
 
 ### Editor controls
 
-Use the sun or moon in the toolbar to change the editor theme. The browser remembers your choice independently of the phone. Built-in previews are illustrations, and widget readings are examples. The expand button enlarges the preview. Press Escape to leave it.
+On narrow screens, scroll the page list sideways and open **Tools** for the library, wallpaper brightness, import, export and restore controls.
 
-Click any empty + cell to add a new widget, even while another widget is selected. With a tile selected, use the arrow keys to move it, Delete to remove it and Escape to return to page settings. Use Ctrl+Z to undo, Ctrl+Shift+Z to redo and Ctrl+S to save. On a Mac use Command in place of Ctrl.
+Use the sun or moon in the toolbar to change the editor theme. The browser remembers your choice independently of the phone. Built-in previews are illustrations, and widget readings are examples. The expand button enlarges the preview. On narrow screens, swipe horizontally across the phone background to see more. Press Escape to leave the enlarged view.
+
+Select any empty + cell to add a widget. Search by widget, category or shortcut name, then press Enter to add the first match. With a tile selected, use the arrow keys to move it, Delete to remove it and Escape to return to page settings. Use Ctrl+Z to undo, Ctrl+Shift+Z to redo and Ctrl+S to save. On a Mac use Command in place of Ctrl. Open **Keyboard shortcuts** below the preview for a quick reference.
 
 ### Send backgrounds and media from your PC
 
@@ -71,8 +73,8 @@ For a background already staged on the PC, the phone sends only its ID. Otherwis
 
 ### Add your own applications
 
-In the PC editor, choose **Desktop apps**. Search installed applications, select a result, adjust its shortcut name and click **Add shortcut**. You can also paste an absolute path to an executable, a Linux .desktop launcher or a Windows .lnk shortcut. Use the path alone, without quotes or arguments. Linux discovery uses python3-gi and desktop launchers use gio.
+In the PC editor, choose **Apps & websites**. Search installed applications, select a result, adjust its shortcut name and click **Add shortcut**. You can also paste an absolute path to an executable, a Linux .desktop launcher or a Windows .lnk shortcut. Use the path alone, without quotes or arguments. Linux discovery uses python3-gi and desktop launchers use gio.
 
-The automatic Dock picks up registered apps automatically. For a customized Dock, select the new app in Button action. For a custom grid, click an empty cell, choose the new shortcut under **Desktop shortcuts** and click **Refresh phone**. To unregister an app, remove its tiles, save the layout and use **Remove** in **Desktop apps**. This leaves the installed application untouched.
+The automatic Dock picks up registered apps automatically. For a customized Dock, select the new app in Button action. For a custom grid, click an empty cell, choose the new shortcut under **Desktop shortcuts** and click **Refresh phone**. To unregister an app, remove its tiles, save the layout and use **Remove** in **Apps & websites**. This leaves the installed application untouched.
 
 App paths stay on the PC in `~/.zweiscreen/applications.json`. Exported layouts contain shortcut names only. Register the same names on another PC before importing the layout.

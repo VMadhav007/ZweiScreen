@@ -19,8 +19,8 @@ class StartupTests(unittest.TestCase):
             unit = Path(tmp) / "systemd/user/zweiscreen.service"
             startup.linux(False)
             original = unit.read_text()
-            self.assertIn("PATH=/opt/android tools:", original)
-            self.assertIn(str(startup.SCRIPT), original)
+            self.assertIn(startup.quote("PATH=" + str(Path("/opt/android tools")) + ":")[:-1], original)
+            self.assertIn(startup.quote(startup.SCRIPT), original)
             self.assertIn("Restart=on-failure", original)
             startup.linux(False)
             self.assertEqual(unit.read_text(), original)

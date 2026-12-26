@@ -167,25 +167,29 @@ fun Alerts(active: Boolean) {
 }
 
 @Composable
-fun Clock(full: Boolean, expand: (Boolean) -> Unit, openSettings: Boolean = false) {
-    var settings by rememberSaveable(openSettings) { mutableStateOf(openSettings) }
-    Box(M.fillMaxSize().padding(bottom = if (full) 0.dp else 48.dp)) {
-        Faces(full, toggleDock = { expand(!full) }, settings = { settings = true })
-    }
-    if (settings && Active.current) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { settings = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Column(M.padding(12.dp).widthIn(max = 640.dp).fillMaxWidth()
-                .background(C.panel, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-                .padding(16.dp), Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt("Clock settings", 20, C.text, body, M.weight(1f))
-                    Key("Done", "check") { settings = false }
-                }
+fun ClockSettings(close: () -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    fun dismiss() { if (picking) picking = false else close() }
+    BackHandler { dismiss() }
+    // Stay in the activity's immersive window. A platform dialog restores the system bars.
+    Box(M.fillMaxSize().background(Color.Black.copy(.66f)).imePadding(), Alignment.Center) {
+        Spacer(M.matchParentSize().clickable(interactionSource = null, indication = null) { dismiss() })
+        Column(M.windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp)
+            .widthIn(max = 640.dp).fillMaxWidth()
+            .background(C.panel, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+            .clickable(interactionSource = null, indication = null) {}
+            .padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(if (picking) "Clock color" else "Clock settings", 20, C.text, body, M.weight(1f))
+                if (picking) Key("Cancel") { picking = false }
+                else Key("Done", "check", click = close)
+            }
+            key(picking) {
                 Column(M.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    Arrangement.spacedBy(10.dp)) { FaceSettings() }
+                    Arrangement.spacedBy(10.dp)) {
+                    if (picking) ClockColorPicker { picking = false }
+                    else FaceSettings { picking = true }
+                }
             }
         }
     }

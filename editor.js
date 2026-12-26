@@ -6,6 +6,10 @@ let config, deck, saved, index = 0, selected = -1, drag;
 let stagedMedia, mediaRequest;
 const past = [], future = [];
 const paths = {
+  keyboard:"M2 5h20v14H2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8",
+  menu:"M3 6h18M3 12h18M3 18h18",left:"M15 6l-6 6 6 6",right:"M9 6l6 6-6 6",
+  move:"M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3",
+  saved:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7.5 12l3 3 6-6",
   Dock:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   Grid:"M3 4h11v8H3z M18 4h3v8h-3z M3 16h5v4H3z M12 16h9v4h-9z",
   Lyrics:"M3 5h9M3 10h7M3 15h5M16 17V5l5 2M16 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
@@ -86,20 +90,47 @@ function setTheme(theme) {
   $("theme").setAttribute("aria-label",$("theme").title);
   try { localStorage.setItem("zwei-theme",theme); } catch {}
 }
-let initialTheme="dark";
-try { initialTheme=localStorage.getItem("zwei-theme") || "dark"; } catch {}
+let initialTheme="light";
+try { initialTheme=localStorage.getItem("zwei-theme") || initialTheme; } catch {}
 setTheme(initialTheme);
 $("theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
 
+$("more").onclick=()=>{
+  const open=$("more").getAttribute("aria-expanded")==="true";
+  $("more").setAttribute("aria-expanded",String(!open));
+};
+$("help").onclick=()=>$("shortcuts").showModal();
+$("closeHelp").onclick=()=>$("shortcuts").close();
+$("retry").onclick=()=>location.reload();
+// Only dismiss on a complete backdrop gesture, never on a drag out of a control.
+for(const dialog of document.querySelectorAll("dialog")) {
+  dialog.setAttribute("closedby","any");
+  if("closedBy" in dialog) continue;
+  let startedOutside=false;
+  function outside(e) {
+    const r=dialog.getBoundingClientRect();
+    return e.target===dialog && (e.clientX<r.left || e.clientX>=r.right || e.clientY<r.top || e.clientY>=r.bottom);
+  }
+  dialog.addEventListener("pointerdown",e=>startedOutside=outside(e));
+  dialog.addEventListener("click",e=>{
+    if(startedOutside && outside(e)) dialog.close();
+    startedOutside=false;
+  });
+}
+function confirmAction(title,description,action,apply) {
+  const dialog=$("confirmDialog");
+  $("confirmTitle").textContent=title;
+  $("confirmText").textContent=description;
+  $("cancelConfirm").onclick=()=>dialog.close();
+  $("acceptConfirm").textContent=action;
+  $("acceptConfirm").onclick=()=>{dialog.close();apply();};
+  dialog.showModal();
+}
 const page = () => deck.pages[index];
 const tile = () => page().tiles[selected];
 const snapshot = () => structuredClone({deck,index,selected});
 const dirty = () => JSON.stringify(deck) !== saved;
-function message(text, error = false) {
-  if(deck) { toast(text,error); return; }
-  $("status").textContent = text;
-  $("status").className = error ? "error" : "";
-}
+const message=toast;
 async function request(data, validate = false, path = "/layout") {
   const headers = {"X-Zwei-Editor":"1", "X-Validate":validate ? "1":"0"};
   const response = await fetch(path, data === undefined ? {headers} :
@@ -229,26 +260,52 @@ function positionBox(node,t) {
 function geometryFields(t) {
   for(const k of ["x","y","w","h"]) $(k).value=t[k];
 }
+$("closePick").onclick=()=>$("pick").close();
+function filterWidgets() {
+  const query=$("widgetSearch").value.trim().toLowerCase();
+  let matches=0;
+  for(const section of $("widgetList").children) {
+    const category=section.querySelector("h3")?.textContent.toLowerCase() || "";
+    let found=false;
+    for(const option of section.querySelectorAll("button")) {
+      option.hidden=!(category+" "+option.textContent.toLowerCase()).includes(query);
+      if(!option.hidden) { found=true; matches++; }
+    }
+    section.hidden=!found;
+  }
+  $("noWidgets").hidden=matches>0;
+  $("widgetList").scrollTop=0;
+}
+$("widgetSearch").oninput=filterWidgets;
+$("widgetSearch").onkeydown=e=>{
+  const first=$("widgetList").querySelector("button:not([hidden])");
+  if(e.key==="Enter") first?.click();
+  if(e.key==="ArrowDown") { e.preventDefault(); first?.focus(); }
+};
 function chooseWidget(frame,i=-1) {
-  const pick=$("pick");
-  pick.replaceChildren();
-  const top=element("div","line");
-  top.append(element("h2","",i<0?"Add widget":"Fill placeholder"));
-  button(top,"Close",()=>pick.close());
-  pick.append(top);
+  const list=$("widgetList");
+  list.replaceChildren();
+  $("pickTitle").textContent=i<0?"Add widget":"Fill placeholder";
+  $("widgetSearch").value="";
   function assign(action) {
-    pick.close();
+    $("pick").close();
     if(i>=0) place({tile:i,action});
     else place({action},frame.x,frame.y);
+    document.querySelector(".tile.selected")?.focus({preventScroll:true});
   }
-  if(i<0) button(pick,"Empty placeholder",()=>assign("")).prepend(icon("plus"));
+  if(i<0) {
+    const section=element("section","");
+    button(section,"Empty placeholder",()=>assign("")).prepend(icon("plus"));
+    list.append(section);
+  }
   for(const [name,actions] of Object.entries({...config.groups,"Desktop shortcuts":[...Object.keys(config.added),...config.shortcuts]})) {
-    pick.append(element("h3","",name));
-    const group=element("div","palette");
+    const section=element("section",""), group=element("div","palette");
     for(const action of actions) button(group,titleOf(action),()=>assign(action)).prepend(icon(action));
-    pick.append(group);
+    section.append(element("h3","",name),group);
+    list.append(section);
   }
-  pick.showModal();
+  filterWidgets();
+  $("pick").showModal();
 }
 function enableGeometry(node,t,i) {
   for(const side of ["n","s","e","w","nw","ne","sw","se"]) {
@@ -357,7 +414,13 @@ function move(from,to) {
     selected = -1;
   });
 }
-function select(i) { index = i; selected = -1; render(); }
+function select(i) {
+  index=i;
+  selected=-1;
+  document.querySelector(".properties").scrollTop=0;
+  $("more").setAttribute("aria-expanded","false");
+  render();
+}
 function addPage(copy) {
   if (deck.pages.length >= 16) return message("The deck holds up to 16 pages.",true);
   const p = copy ? structuredClone(page()) : {type:"Grid",name:"Custom",tiles:[]};
@@ -365,8 +428,8 @@ function addPage(copy) {
   p.visible = deck.pages.filter(p => p.visible).length < 8;
   edit(() => { deck.pages.splice(++index,0,p); selected = -1; });
   if (!p.visible) message("Added as hidden. Hide another page to show this one.",true);
-  $("name").select();
-  if(matchMedia("(max-width:960px)").matches) $("name").scrollIntoView({block:"center"});
+  if(!matchMedia("(max-width:960px)").matches) $("name").select();
+  else $("stage").scrollIntoView({block:"nearest"});
 }
 // The phone draws these same 12-by-12 glyphs in Patterns.kt.
 const glyphNames = {
@@ -496,6 +559,9 @@ function swapDock(from,to) {
     [slots[from],slots[to]]=[slots[to],slots[from]];
   });
 }
+const dockObserver=new ResizeObserver(entries=>{
+  for(const {target} of entries) target.updateRange?.();
+});
 function renderDock(scene,scrollTop) {
   const slots=dockSlots();
   const count=Math.min(256,Math.max(12,Math.ceil(slots.length/12)*12));
@@ -506,6 +572,7 @@ function renderDock(scene,scrollTop) {
     key.className="appKey"+(name?"":" empty");
     key.setAttribute("aria-label","Dock "+(i+1)+" · "+(name||"Empty"));
     key.setAttribute("aria-pressed",String(i===pos));
+    key.tabIndex=i===pos?0:-1;
     key.style.setProperty("--ink",dockInk(name,i%4,Math.floor(i/4)));
     if(name) {
       key.append(dockIcon(name),element("span","",name));
@@ -545,27 +612,43 @@ function renderDock(scene,scrollTop) {
     else editDock(i,()=>{});
     $("dockAction").focus();
   };
-  $("dockHelp").textContent="Button "+(pos+1)+" · "+(page().dock?"Custom order. Reset to use the automatic Dock.":"Automatic order. Select a button to change its action.");
+  $("dockName").textContent=slots[pos]||"Empty slot";
+  $("dockGlyph").replaceChildren(slots[pos]?dockIcon(slots[pos]):icon("plus"));
+  $("dockGlyph").style.color=dockInk(slots[pos],pos%4,Math.floor(pos/4));
+  $("dockHelp").textContent="Button "+(pos+1)+" · "+(page().dock?"Custom order":"Automatic order");
   const hint=$("hint");
-  const previous=count>12 ? button(hint,"Previous",()=>shiftRows(-3)) : null;
-  hint.append(element("span","",count>12
-    ? "Scroll inside the Dock for more buttons. Drag to swap."
-    : "Drag to swap buttons or select one to change its action."));
-  const next=count>12 ? button(hint,"Next",()=>shiftRows(3)) : null;
+  hint.append(icon("move"),element("span","","Drag to swap buttons"));
+  function pager(label,direction,rows) {
+    const b=button($("paging"),"",()=>shiftRows(rows));
+    b.title=label;
+    b.setAttribute("aria-label",label);
+    b.prepend(icon(direction));
+    b.className="secondary";
+    return b;
+  }
+  const previous=count>12 ? pager("Previous","left",-3) : null;
+  const next=count>12 ? pager("Next","right",3) : null;
   function shiftRows(rows) {
     const step=scene.children[4].offsetTop-scene.children[0].offsetTop;
     scene.scrollTop+=rows*step;
     updateRange();
+    // The active arrow may become disabled on reaching either end.
+    if(document.activeElement===document.body) (rows>0?previous:next)?.focus({preventScroll:true});
   }
   function updateRange() {
     if(!scene.isConnected) return;
     const step=scene.children[4].offsetTop-scene.children[0].offsetTop;
     const start=Math.round(scene.scrollTop/Math.max(step,1))*4;
-    $("previewNote").textContent="Buttons "+(start+1)+"–"+Math.min(start+12,count)+" of "+count;
+    $("previewNote").textContent=(start+1)+"–"+Math.min(start+12,count)+" of "+count;
     if(previous) previous.disabled=scene.scrollTop<=1;
     if(next) next.disabled=scene.scrollTop+scene.clientHeight>=scene.scrollHeight-1;
   }
   scene.onscroll=updateRange;
+  if(previous) {
+    // Keep paging controls in sync when the preview is resized or expanded.
+    dockObserver.observe(scene);
+    scene.updateRange=updateRange;
+  }
   scene.scrollTop=scrollTop;
   const key=scene.children[pos];
   const frame=scene.getBoundingClientRect(), rect=key.getBoundingClientRect();
@@ -616,6 +699,9 @@ $("expand").onclick=()=>{
   $("expand").replaceChildren(icon(full?"collapse":"expand"));
   $("expand").title=full?"Exit preview (Esc)":"Expand preview";
   $("expand").setAttribute("aria-label",$("expand").title);
+  $("expand").setAttribute("aria-pressed",String(full));
+  if(full) window.scrollTo(0,0);
+  else $("stage").scrollIntoView({block:"nearest"});
 };
 document.addEventListener("keydown",e=>{
   if (!deck || document.querySelector("dialog[open]")) return;
@@ -633,9 +719,13 @@ document.addEventListener("keydown",e=>{
     if(id) { e.preventDefault(); $(id).click(); }
   } else if(key==="escape") {
     if(document.body.classList.contains("expanded")) $("expand").click();
-    else $("deselect").click();
-  } else if(tile() && key==="delete") $("deleteTile").click();
-  else if(tile() && key.startsWith("arrow")) {
+    else if($("more").getAttribute("aria-expanded")==="true" && $("more").offsetWidth) {
+      $("more").click();
+      $("more").focus();
+    } else if(tile()) $("deselect").click();
+  } else if(e.defaultPrevented) return;
+  else if(tile() && key==="delete") $("deleteTile").click();
+  else if(tile() && key.startsWith("arrow") && !e.target.closest("#navIcons,.swatches")) {
     e.preventDefault();
     const step=e.shiftKey ? .1 : .01;
     place({tile:selected},roundCell(tile().x+step*((key==="arrowright")-(key==="arrowleft"))),
@@ -810,8 +900,6 @@ function setClockColor(value) {
   markChoice("clockSwatches",color);
   drawClock();
   document.querySelectorAll("#canvas .timeTile").forEach(b=>b.style.setProperty("--ink",color));
-  $("undo").disabled=false;
-  $("redo").disabled=true;
   updateStatus();
 }
 $("clockColor").oninput=e=>{
@@ -933,8 +1021,21 @@ function symbolGrid(grid,group,current,fallback,defaultLabel,select) {
   grid.firstElementChild.replaceChildren(fallback);
   for(const b of grid.children) {
     const selected=String((current||"")===b.dataset.symbol);
+    b.tabIndex=selected==="true"?0:-1;
     if(b.getAttribute("aria-pressed")!==selected) b.setAttribute("aria-pressed",selected);
   }
+  if(!grid.querySelector('[tabindex="0"]')) grid.firstElementChild.tabIndex=0;
+}
+// Large symbol collections should be a single Tab stop, like the Dock.
+for(const grid of [$("navIcons"),$("shortcutIcons")]) {
+  grid.onkeydown=e=>{
+    const columns=getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key];
+    if(!delta) return;
+    e.preventDefault();
+    const target=Array.from(grid.children).indexOf(e.target)+delta;
+    grid.children[target]?.focus();
+  };
 }
 function showRange(input) {
   input.style.setProperty("--level",input.value+"%");
@@ -984,8 +1085,6 @@ function commitFrame(changes) {
   Object.assign(tile(),{radius:+$("radius").value/2},changes);
   frameControls(tile());
   paintFrame(document.querySelector(".tile.selected"),tile());
-  $("undo").disabled=false;
-  $("redo").disabled=true;
   updateStatus();
 }
 for(const k of ["radius","border"]) {
@@ -1005,36 +1104,53 @@ function render() {
   if(!$("clockSettings").hidden) clockPanel();
   const p = page(), grid = p.type === "Grid";
 
-  $("count").textContent=deck.pages.filter(p=>p.visible).length+" / 8";
+  const visibleCount=deck.pages.filter(p=>p.visible).length;
+  $("count").textContent=visibleCount+" / 8 visible";
+  $("add").disabled=$("duplicate").disabled=deck.pages.length>=16;
+  $("add").title=$("add").disabled?"Maximum of 16 pages":"Add an empty 8 × 4 grid";
+  $("pageType").textContent=grid?"Custom grid":"Built-in";
+  $("remove").disabled=p.visible && visibleCount===1;
   $("position").textContent=(index+1)+" of "+deck.pages.length;
-  $("mode").replaceChildren(icon("phone"),document.createTextNode("Landscape"));
   $("dockSettings").hidden=p.type!=="Dock";
-  $("badge").textContent=grid?COLS+" × "+ROWS+" grid":p.type==="Dock"?"4 columns":"Built-in";
-  $("previewNote").textContent=grid?p.tiles.length+" / "+CELLS+" placements":"Illustrative preview";
+  $("badge").textContent=!p.visible?"Hidden on phone":grid?"8 × 4 grid":"";
+  $("paging").replaceChildren($("previewNote"));
+  $("previewNote").textContent=grid?p.tiles.length+" / "+CELLS+" placements":"Sample preview";
   displayBrightness(deck.wallpaperBrightness ?? 42);
   $("device").classList.remove("dockChanging");
   $("stage").classList.toggle("gridStage",grid);
   $("toggleDock").hidden=!grid;
-  $("nav").hidden=p.type==="Clock";
   $("addFrame").hidden=!grid;
   $("addFrame").disabled=grid && p.tiles.length>=CELLS;
-  $("undo").disabled = !past.length;
-  $("redo").disabled = !future.length;
   $("up").disabled = index === 0;
   $("down").disabled = index === deck.pages.length-1;
   $("name").value = $("title").textContent = p.name;
   $("visible").checked = p.visible;
-  $("visible").disabled = p.visible && deck.pages.filter(p=>p.visible).length===1;
+  $("visible").disabled = p.visible && visibleCount===1;
   $("gridActions").hidden = !grid;
   const selecting = $("inspector").hidden && !!tile();
   $("inspector").hidden = !tile();
   if(selecting) document.querySelector(".properties").scrollTop=0;
+  // Rendering replaces the canvas and navigation. Keep keyboard focus on the
+  // equivalent control without scrolling the whole editor back to the top.
+  const focus=document.activeElement;
+  const onPage=$("pages").contains(focus), onNav=$("nav").contains(focus);
+  const onCanvas=$("canvas").contains(focus);
+  dockObserver.disconnect();
   const dockScroll=$("canvas").querySelector(".native.dock")?.scrollTop || 0;
   for (const id of ["pages","nav","canvas"]) $(id).replaceChildren();
   deck.pages.forEach((item,i) => {
     const b = button($("pages"),"",() => select(i));
     b.append(navSymbol(item),element("span","",item.name));
     b.title=item.name+(item.visible?"":" (hidden)");
+    b.setAttribute("aria-label",b.title);
+    b.onkeydown=e=>{
+      if(!e.altKey && !e.ctrlKey && !e.metaKey && ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        const to=i+(/Up|Left/.test(e.key)?-1:1);
+        if(e.shiftKey) move(i,to);
+        else $("pages").children[to]?.focus();
+      }
+    };
     b.setAttribute("aria-current",i===index?"page":"false");
     const tag = document.createElement("small");
     tag.append(icon(item.visible?"grip":"hidden"));
@@ -1042,11 +1158,13 @@ function render() {
     draggable(b,{page:i});
     target(b,d => "page" in d,d => move(d.page,i));
     if (i === index) b.className = "current";
+    if(!item.visible) b.classList.add("hiddenPage");
     if(item.visible) {
       const nav=button($("nav"),"",()=>select(i));
       nav.append(navSymbol(item),element("span","",item.name));
       nav.className=b.className;
       nav.title=item.name;
+      if(i===index) nav.setAttribute("aria-current","page");
     }
   });
   if(matchMedia("(max-width:760px)").matches) {
@@ -1056,15 +1174,19 @@ function render() {
       rail.scrollLeft += delta-(rail.clientWidth-current.offsetWidth)/2;
   }
   const canvas = $("canvas");
-  $("hint").replaceChildren(icon("info"));
+  $("hint").replaceChildren();
   if (!grid) {
     preview(p,dockScroll);
     if(p.type!=="Dock") {
-      $("hint").append(element("span","",p.type==="Clock"?"On the phone, hold the clock to change settings. Tap to show navigation.":"Built-in pages have fixed controls."));
-      button($("hint"),"Create a custom grid",addGrid);
+      if(p.type==="Media") {
+        button($("hint"),"Manage media",()=>$("manageMedia").click()).prepend(icon("Media"));
+      } else {
+        $("hint").append(icon("info"),element("span","",p.type==="Clock"?"Hold the clock on your phone to change settings.":"Fixed controls"));
+        if(p.type!=="Clock") button($("hint"),"Create a custom grid",addGrid);
+      }
     }
   } else {
-    $("hint").append(element("span","",tile()?"Drag to move. Pull any edge or corner to resize. Arrow keys nudge.":"Click to add a widget or drag an empty edge to size a placeholder."));
+    $("hint").append(icon(tile()?"move":"info"),element("span","",tile()?"Drag to move or resize from an edge.":"Select a cell to add a widget."));
     for(let j=0;j<CELLS;j++) {
       const frame=blank(j%COLS,Math.floor(j/COLS));
       const cell=button(canvas,"",()=>chooseWidget(frame));
@@ -1072,7 +1194,14 @@ function render() {
       positionBox(cell,frame);
       cell.setAttribute("aria-label","Add widget · Column "+(frame.x+1)+", row "+(frame.y+1));
       if(fits(frame)) enableGeometry(cell,frame,-1);
-      else cell.classList.add("partial");
+      else {
+        cell.classList.add("partial");
+        // Keep fractional gaps clickable for nearest-space placement. Only whole
+        // cells have a visible + target in the keyboard sequence.
+        cell.tabIndex=-1;
+        if(p.tiles.some(t=>t.x<=frame.x && t.y<=frame.y && t.x+t.w>=frame.x+1 && t.y+t.h>=frame.y+1))
+          cell.hidden=true;
+      }
       target(cell,d=>"action" in d,(d,event)=>{
         const r=canvas.getBoundingClientRect();
         place(d,roundCell((event.clientX-r.left)*COLS/r.width-.5),
@@ -1084,6 +1213,7 @@ function render() {
       b.append(element("span","tileLabel",t.label || titleOf(t.action).replace(/^Open /,"")));
       b.setAttribute("aria-label",t.label || t.action);
       b.className = "tile"+(selected === i ? " selected" : "");
+      b.setAttribute("aria-pressed",String(selected===i));
       positionBox(b,t);
       b.frameData=t;
       if(framed.has(t.action)) paintFrame(b,t);
@@ -1194,16 +1324,32 @@ function render() {
       $("label").value=tile().label;
     }
   }
+  const nextFocus=onPage ? $("pages").querySelector(".current") :
+    onNav ? $("nav").querySelector(".current") :
+    onCanvas ? canvas.querySelector(".tile.selected,.appKey[aria-pressed=true]") ||
+      canvas.querySelector(".cell:not(.partial),.tile") : null;
+  nextFocus?.focus({preventScroll:true});
+  if(nextFocus && (onCanvas||onNav) && document.body.classList.contains("expanded"))
+    nextFocus.scrollIntoView({block:"nearest",inline:"nearest"});
   updateStatus();
 }
 function updateStatus() {
-  $("status").className=dirty()?"pending":"";
-  $("status").textContent=dirty()?"Unsaved changes":"Saved on PC";
+  $("undo").disabled=!past.length;
+  $("redo").disabled=!future.length;
+  const pending=dirty();
+  if($("status").classList.contains("pending")===pending && $("status").querySelector("svg")) return;
+  $("status").className=pending?"pending":"";
+  $("status").replaceChildren(icon(pending?"info":"saved",false),document.createTextNode(pending?"Unsaved changes":"Saved on PC"));
+  $("status").title=$("status").textContent;
 }
 function replace(data) {
   edit(() => { deck = identifyWidgets(structuredClone(data)); index = 0; selected = -1; });
 }
-function addGrid() { if(document.body.classList.contains("expanded")) $("expand").click(); addPage(false); }
+function addGrid() {
+  if(document.body.classList.contains("expanded")) $("expand").click();
+  $("more").setAttribute("aria-expanded","false");
+  addPage(false);
+}
 $("add").onclick = addGrid;
 $("duplicate").onclick = () => addPage(true);
 $("remove").onclick = () => {
@@ -1211,7 +1357,7 @@ $("remove").onclick = () => {
     return message("Keep at least one page visible.",true);
   edit(() => { deck.pages.splice(index,1); index = Math.max(0,index-1); selected = -1; });
 };
-$("reset").onclick = () => { if(confirm("Restore the six original pages? You can undo this before leaving the editor.")) replace(config.defaults); };
+$("reset").onclick = () => { confirmAction("Restore the six original pages?","You can undo this before leaving the editor.","Restore defaults",()=>replace(config.defaults)); };
 $("up").onclick = () => move(index,index-1);
 $("down").onclick = () => move(index,index+1);
 $("visible").onchange = e => {
@@ -1221,9 +1367,31 @@ $("visible").onchange = e => {
   }
   edit(() => page().visible = e.target.checked);
 };
-$("name").onchange = e => edit(() => page().name = e.target.value.trim() || page().type);
+// A blur happens before click. Keep the pressed canvas or page button in
+// the DOM when a label is committed so the click still reaches its target.
+$("name").onchange=e=>{
+  const name=e.target.value.trim() || page().type;
+  e.target.value=name;
+  if(name===page().name) return;
+  recordEdit();
+  page().name=$("title").textContent=name;
+  for(const button of document.querySelectorAll("#pages .current,#nav .current")) {
+    button.querySelector("span").textContent=name;
+    button.title=name+(page().visible?"":" (hidden)");
+    button.setAttribute("aria-label",button.title);
+  }
+  updateStatus();
+};
 $("deleteTile").onclick = () => edit(() => { page().tiles.splice(selected,1); selected = -1; });
-$("label").onchange=e=>edit(()=>tile().label=e.target.value);
+$("label").onchange=e=>{
+  if(tile().label===e.target.value) return;
+  recordEdit();
+  tile().label=e.target.value;
+  const node=document.querySelector(".tile.selected"), label=node.querySelector(".tileLabel");
+  if(label) label.textContent=tile().label || titleOf(tile().action).replace(/^Open /,"");
+  node.setAttribute("aria-label",tile().label || tile().action);
+  updateStatus();
+};
 for(const k of ["x","y","w","h"]) {
   $(k).onchange=e=>{
     const val=roundCell(e.target.valueAsNumber);
@@ -1253,17 +1421,24 @@ $("wallLevel").onchange=e=>edit(()=>deck.wallpaperBrightness=e.target.valueAsNum
 $("refreshPhone").onclick=()=>saveLayout(true);
 $("save").onclick=()=>saveLayout(false);
 async function saveLayout(refresh) {
-  if (!deck) return;
+  if (!deck || $("save").disabled) return;
+  const trigger=refresh?$("refreshPhone"):$("save");
+  const hadFocus=document.activeElement===trigger;
+  trigger.setAttribute("aria-busy","true");
   $("save").disabled = $("refreshPhone").disabled = true;
   try {
     if(!refresh || dirty()) saved = JSON.stringify(await request(deck));
-    render();
+    updateStatus();
     if(refresh) {
       await request({},false,"/refresh");
       toast("Refresh requested. Open ZweiScreen within a minute on USB or Wi-Fi.");
     } else toast("Saved on PC. Click Refresh phone to apply.");
   } catch(e) { message(e.message,true); }
-  finally { $("save").disabled = $("refreshPhone").disabled = false; }
+  finally {
+    trigger.removeAttribute("aria-busy");
+    $("save").disabled = $("refreshPhone").disabled = false;
+    if(hadFocus && document.activeElement===document.body) trigger.focus({preventScroll:true});
+  }
 };
 $("download").onclick = () => {
   if (!deck) return;
@@ -1278,10 +1453,12 @@ $("file").onchange = async e => {
   try {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 131072) throw Error("File too large.");
+    if (file.size > 131072) throw Error("Choose a layout file up to 128 KiB.");
     replace(await request(JSON.parse(await file.text()),true));
-  } catch(error) { message(error.message,true); }
-  finally { e.target.value = ""; }
+    message("Layout imported. Save to keep it on this PC.");
+  } catch(error) {
+    message(error instanceof SyntaxError ? "Choose a valid JSON layout exported from ZweiScreen." : error.message,true);
+  } finally { e.target.value = ""; }
 };
 window.onbeforeunload = e => { if (deck && dirty()) { e.preventDefault(); e.returnValue = ""; } };
 request().then(data => {
@@ -1292,10 +1469,21 @@ request().then(data => {
   for(const action of data.groups.Monitor.filter(a=>a.startsWith("Monitor: ")))
     $("preset").add(new Option(titleOf(action),action));
   renderApps();
+  $("startup").hidden=true;
+  $("save").disabled=$("refreshPhone").disabled=false;
   document.querySelector("main").hidden = false;
   watchWallpaper();
   render();
-}).catch(e => message(e.message,true));
+}).catch(e => {
+  $("status").textContent="Unavailable";
+  document.querySelector("main").hidden=true;
+  $("save").disabled=$("refreshPhone").disabled=true;
+  $("status").className="error";
+  $("startup").hidden=false;
+  $("startup").querySelector("h1").textContent="Couldn’t load your layout";
+  $("startup").querySelector("p").textContent=e.message.replace(/[.]$/,"")+". Check that the desktop editor is running, then retry.";
+  $("retry").hidden=false;
+});
 
 let catalog = [];
 function appStatus(text, error = false) {
@@ -1309,6 +1497,10 @@ function filterApps() {
   for (const [path,name] of catalog) {
     if (!name.toLowerCase().includes(query)) continue;
     const b = button(list,name,() => {
+      $("appBrowse").hidden=$("manualPath").hidden=true;
+      $("chosenApp").hidden=$("shortcutDetails").hidden=false;
+      $("chosenApp").querySelector("strong").textContent=name;
+      $("chosenApp").title=path;
       $("appPath").value = path;
       $("appName").value = name.slice(0,32);
       $("appName").select();
@@ -1316,11 +1508,9 @@ function filterApps() {
     });
     b.type = "button";
     b.title = path;
-    const source = document.createElement("small");
-    source.textContent = path;
-    b.append(source);
+    b.append(icon("right",false));
   }
-  if (!list.childElementCount) list.textContent = "No matches. Enter the application path below.";
+  if (!list.childElementCount) list.textContent = "No matches. Try another name or enter a path below.";
 }
 let draftIcon="", picked="", editingShortcut="";
 $("shortcutGroup").replaceChildren(...Array.from($("symbolGroup").options,o=>o.cloneNode(true)));
@@ -1355,7 +1545,7 @@ function pickShortcutIcon(name="") {
   $("shortcutIcons").querySelector('[aria-pressed="true"]')?.scrollIntoView({block:"nearest"});
 }
 $("chooseIcon").onclick=()=>pickShortcutIcon();
-$("websiteUrl").oninput=showDraftIcon;
+
 $("shortcutGroup").onchange=renderShortcutPicker;
 $("cancelIcon").onclick=()=>$("shortcutPicker").close();
 $("applyIcon").onclick=async()=>{
@@ -1380,6 +1570,7 @@ $("applyIcon").onclick=async()=>{
 };
 function renderApps() {
   $("registered").replaceChildren();
+  if(!Object.keys(config.added).length) $("registered").append(element("p","","No saved shortcuts yet. Choose App or Website to add one."));
   for (const [name,target] of Object.entries(config.added)) {
     const row = document.createElement("div");
     row.className = "line";
@@ -1406,8 +1597,9 @@ function renderApps() {
 $("manageApps").onclick = async () => {
   if (!config) return;
   $("appForm").reset();
-  draftIcon="";
-  setShortcutType();
+  $("appSearch").value="";
+  catalog=[];
+  setShortcutType("app");
   $("applications").showModal();
   $("appSearch").focus();
   appStatus("");
@@ -1420,19 +1612,50 @@ $("manageApps").onclick = async () => {
 };
 $("closeApps").onclick = () => $("applications").close();
 $("appSearch").oninput = filterApps;
-function setShortcutType() {
-  showDraftIcon();
-  const web = $("appKind").value === "website";
-  $("appFields").hidden = web;
-  $("appPath").disabled = web;
-  $("websiteField").hidden = !web;
-  $("websiteUrl").disabled = !web;
-  $("targetHint").textContent = web ? "Opens in your default browser" : "No command-line arguments";
+$("appSearch").onkeydown=e=>{
+  if(e.key==="Enter") { e.preventDefault(); $("appList").querySelector("button")?.click(); }
+};
+$("changeApp").onclick=()=>setShortcutType("app");
+$("manualPath").ontoggle=()=>{
+  if($("appKind").value!=="app" || !$("chosenApp").hidden) return;
+  $("appBrowse").hidden=$("manualPath").open;
+  $("shortcutDetails").hidden=!$("manualPath").open;
+  if($("manualPath").open) $("appPath").focus();
+};
+function setShortcutType(mode) {
+  const web=mode==="website", saved=mode==="saved";
+  for(const b of $("appModes").children) b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
+  $("registered").hidden=!saved;
+  $("appForm").hidden=saved;
   appStatus("");
+  if(saved) return;
+  if($("appKind").value!==mode || !$("applications").open) {
+    draftIcon="";
+    $("appName").value="";
+    delete $("appName").dataset.custom;
+  }
+  $("appKind").value=mode;
+  $("appFields").hidden=$("appPath").disabled=web;
+  $("websiteField").hidden=$("websiteUrl").disabled=!web;
+  $("chosenApp").hidden=true;
+  $("manualPath").open=$("manualPath").hidden=$("appBrowse").hidden=false;
+  $("shortcutDetails").hidden=!web;
+  if(web) suggestWebsiteName();
+  else $("appPath").value="";
+  showDraftIcon();
+  $(web?"websiteUrl":"appSearch").focus();
 }
-$("appKind").onchange = () => {
-  setShortcutType();
-  $($("websiteUrl").disabled ? "appSearch" : "websiteUrl").focus();
+for(const b of $("appModes").children) b.onclick=()=>setShortcutType(b.dataset.mode);
+function suggestWebsiteName() {
+  try {
+    const host=new URL(draftTarget()).hostname.replace(/^www[.]/,"");
+    $("appName").value=host.slice(0,32);
+  } catch { $("appName").value=""; }
+}
+$("appName").oninput=()=>$("appName").dataset.custom="yes";
+$("websiteUrl").oninput=()=>{
+  if(!$("appName").dataset.custom || !$("appName").value) suggestWebsiteName();
+  showDraftIcon();
 };
 $("appForm").onsubmit = async e => {
   e.preventDefault();
@@ -1446,7 +1669,7 @@ $("appForm").onsubmit = async e => {
     renderApps();
     render();
     $("applications").close();
-    message(name+" added to Desktop shortcuts and available in Dock actions. "+(dirty() ? "You still have unsaved layout changes." : ""));
+    message(name+" added to desktop shortcuts and Dock actions.");
   } catch(error) { appStatus(error.message,true); }
   finally { $("register").disabled = false; }
 };
@@ -1527,7 +1750,7 @@ function showPCWallpaper(data) {
 }
 function showWallpaper(item, label) {
   const wall = $("wall");
-  $("wallSource").textContent = label;
+  $("wallSource").replaceChildren(icon("Media"),document.createTextNode(item?label:"Plain background"));
   const id = item?.source === "still" ? item.revision : item?.id || "";
   if (wall.dataset.id === id) return;
   wall.dataset.id = id;
@@ -1615,7 +1838,7 @@ function showCollection(data) {
     button(actions,"Set background",() => artChange("select",item.id,"background"));
     button(actions,"Show in Media",() => artChange("select",item.id,"media"));
     button(actions,"Remove",() => {
-      if (confirm("Remove "+item.name+" from the PC collection? Original files and existing phone copies will stay.")) artChange("remove",item.id);
+      confirmAction("Remove "+item.name+"?","Only the PC collection copy will be removed. Original files and phone copies will stay.","Remove",()=>artChange("remove",item.id));
     }).className = "danger";
     row.append(actions);
     $("artList").append(row);
@@ -1634,6 +1857,7 @@ async function artChange(op,id,kind) {
 }
 $("openArt").onclick = () => {
   $("artDialog").showModal();
+  artStatus("Loading PC collection…");
   artChange();
 };
 $("closeArt").onclick = () => $("artDialog").close();
@@ -1707,6 +1931,10 @@ function openCrop(node) {
       y:position(prev.y,dy,Math.max(h,w/aspect),h),zoom};
     draw();
   }
+  frame.onkeydown=e=>{
+    const shift={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,-5],ArrowDown:[0,5]}[e.key];
+    if(shift) { e.preventDefault(); adjust(...shift,draft?.zoom??1); }
+  };
   frame.onpointerdown=e=>{
     if(!e.isPrimary || e.button!==0) return;
     frame.setPointerCapture(e.pointerId);

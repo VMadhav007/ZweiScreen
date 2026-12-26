@@ -90,8 +90,8 @@ fun Wallpaper(active: Boolean, hidden: Boolean) {
 @Composable
 private fun PlainWallpaper() {
     if (C.style == AppTheme.Block) {
-        Image(painterResource(R.drawable.block_tower), null,
-            M.fillMaxSize().background(Brush.verticalGradient(listOf(C.bg, Color(0xffe7e7e8)))),
+        Image(painterResource(R.drawable.block_hazeglow), null,
+            M.fillMaxSize(),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         return
     }
