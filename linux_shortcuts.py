@@ -18,7 +18,7 @@ apps = {
     "Terminal": installed(["x-terminal-emulator"], ["gnome-terminal"], ["konsole"]),
     "VS Code": installed(["code"], ["/snap/bin/code"]),
     "Browser": installed(["x-www-browser"], ["sensible-browser"]),
-    "Files": installed(["xdg-open", str(Path.home())], ["gio", "open", str(Path.home())]),
+    "Files": installed(["gio", "open", str(Path.home())], ["xdg-open", str(Path.home())]),
     "Spotify": installed(["spotify"], ["xdg-open", "https://open.spotify.com/"]),
     "Discord": installed(["discord"], ["xdg-open", "https://discord.com/app"]),
     "Snip": snip,
