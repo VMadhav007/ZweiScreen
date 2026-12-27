@@ -10,21 +10,19 @@ On **Ubuntu 24.04 or Debian 12** with a systemd desktop, open Terminal (**Ctrl+A
 curl -fsSL https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.sh | bash
 ```
 
-1. Type **Y** and press Enter to install missing packages, including ADB. Enter your Linux password if asked. Nothing appears as you type. Setup checks the SHA-256 checksum of each release file it downloads.
-2. On Android 10 or newer, tap **Settings → About phone → Build number** seven times. Enable **USB debugging** in **Developer options**. Choose **Y** to install the app, connect one unlocked phone by USB and accept the debugging prompt.
-3. Choose **Y** to start at sign-in or **N** to keep the bridge running in this terminal. Open ZweiScreen on your phone. The [editor](http://127.0.0.1:8766/) opens on your PC. Once the phone shows PC readings, unplug USB to try Wi-Fi on the same trusted network.
+Approve missing dependencies when prompted. Choose whether to start at sign-in. The bridge runs in the background and the [editor](http://127.0.0.1:8766/) opens on first install.
 
-**Upgrading from 1.7.17 or later?** Run the quick setup command again. Choose **Y** for the USB update if the phone still needs the new APK, or **N** if you already updated it. Choose **Y** to keep automatic startup. Refresh any open editor tab with **Ctrl+Shift+R**.
+Android is optional. To install or update it, enable USB debugging and connect one unlocked, authorized phone before accepting the USB prompt. You can rerun setup later with the phone connected.
 
-Rerun the command to update or repair the installation in `~/.local/share/ZweiScreen`. Settings and pairing are kept. Stop any manual bridge first. If you installed in another folder, run `python3 startup.py --remove` there first. If Terminal says `curl: command not found`, run `sudo apt update && sudo apt install curl` and retry.
+**Updates** use the same command. Close any old manually launched bridge before the first migration. Setup preserves sign-in preferences and checks the installed version before downloading a bridge archive. For a manual installation outside the standard location, remove its startup entry first.
 
-To uninstall the quick setup, run `cd ~/.local/share/ZweiScreen && python3 startup.py --remove` before deleting the installation folder. If using manual mode, press **Ctrl+C** first.
+See [management commands, paths and uninstall options](desktop-installation.md). The instructions below are for manual ZIP installations only.
 
 ## Manual installation
 
 ## 1. Get the app and bridge
 
-1. On your computer, open [GitHub Releases](https://github.com/VMadhav007/ZweiScreen/releases/latest). Expand **Assets**, download **ZweiScreen-Bridge-…zip** and skip the **Source code** archives.
+1. On your computer, open [GitHub Releases](https://github.com/VMadhav007/ZweiScreen/releases/latest). Expand **Assets**, download **ZweiScreen-Bridge-linux-…zip** and skip the **Source code** archives.
 2. In Files, open **Downloads**, right-click the ZIP and choose **Extract Here**. Move the extracted folder into your Home folder so it stays in place. Open it until you see **install-linux.sh** and **startup.py**.
 3. On your phone, visit the same release. Download **ZweiScreen-…apk** and tap it to install. If prompted, temporarily allow your browser to install unknown apps. Turn this permission off again after installation. Open ZweiScreen.
 

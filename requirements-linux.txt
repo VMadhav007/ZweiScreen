@@ -1,0 +1,10 @@
+# Debian 12 / Ubuntu 24.04 packages exposed through --system-site-packages
+python3-cryptography
+python3-gi
+python3-pil
+python3-yaml
+gir1.2-nm-1.0
+pulseaudio-utils
+bluez
+ddcutil
+xdg-utils

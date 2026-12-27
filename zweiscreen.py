@@ -1,3 +1,5 @@
+import os
+import tray
 import backlight
 import custom_apps
 import deck_layout
@@ -103,6 +105,7 @@ class Panel(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_client():
             return self.respond(403, {"error": "ZweiScreen authentication required."})
+        tray.received()
         if self.path.startswith("/wallpaper/"):
             import wallpaper_sync
             try:
@@ -370,8 +373,15 @@ def serve_desktop(bridge, editor_port=8766):
         else:
             selector.register(web, selectors.EVENT_READ)
             print(f"ZweiScreen editor at http://127.0.0.1:{web.server_port}/", flush=True)
-        while True:
-            for ready, _ in selector.select():
+        app = Path(__file__).resolve().parent
+        managed = (app / "manifest.json").is_file()
+        if managed:
+            running = app.parent / "running"
+            running.write_text(str(os.getpid()))
+            bridge.lifecycle.callback(running.unlink, missing_ok=True)
+            tray.start()
+        while not managed or not (app.parent / "stop").exists():
+            for ready, _ in selector.select(1 if managed else None):
                 server = ready.fileobj
                 server.timeout = 0
                 server.handle_request()
@@ -380,11 +390,12 @@ def serve_desktop(bridge, editor_port=8766):
 def main():
     if sys.platform == "win32" and sys.stderr is None:
         # pythonw has no console. HTTPServer writes request diagnostics to stderr.
-        import os
         sys.stderr = sys.stdout = open(os.devnull, "w")
     if sys.platform == "linux":
         # Linux process monitors read the main thread's comm name.
         from ctypes import CDLL
+        import signal
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
         pr_set_name = 15
         CDLL(None).prctl(pr_set_name, b"ZweiScreen", 0, 0, 0)
 
@@ -396,7 +407,9 @@ def main():
     with ExitStack() as stack:
         if sys.platform == "win32":
             stack.callback(runtime.close)
+        lifecycle = stack.enter_context(ExitStack())
         server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", args.port), Panel))
+        server.lifecycle = lifecycle
         mouse = stack.enter_context(closing(Mouse()))
         server.processes = Processes()
         server.metrics = pc_metrics.Metrics()

@@ -92,6 +92,7 @@ def windows(remove):
     shortcut.TargetPath = str(pythonw)
     shortcut.Arguments = f'"{SCRIPT}"'
     shortcut.WorkingDirectory = str(ROOT)
+    shortcut.IconLocation = str(ROOT / "zweiscreen.ico") + ",0"
     shortcut.Description = "ZweiScreen desktop bridge (USB and Wi-Fi)"
     shortcut.Save()
     process = subprocess.Popen([str(pythonw), str(SCRIPT)], cwd=ROOT)

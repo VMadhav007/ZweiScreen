@@ -1,0 +1,1373 @@
+{
+ "Geist-OFL.txt": {
+  "930853ee1daa68554d9e35c8a9175affb74f699fad9a5da6ee5ebe76379d9137": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "README.md": {
+  "cc033b6bcfb7b432f2016b39b59aa0d0c3b5f5c00dd283bf0b95eec3284d08a9": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "5e923c4b1522950a9f566ccffdbcd1151acdb3d1cd2b74807fbe278707c44e77": [
+   19
+  ],
+  "93357987294771a99ac2b85e45387033b54dc7a92b902409909782a8343f0ad2": [
+   9
+  ]
+ },
+ "backlight.py": {
+  "b147b9f62687395dd6d3cf8d8ebcc98fa6658061281c8ad1519fa5815afbd600": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "custom_apps.py": {
+  "e93024b4b4559d5d7914b81399c6230a20ab227ab44840481d5bbc1f3c24008e": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "deck_layout.py": {
+  "aa0c085bd09145677d954e6da67bc6bb0eb40c245d4c0662cc9933481bb74b75": [
+   13,
+   14,
+   15
+  ],
+  "b18b2b1aac3bb23c26fe69e84252ead63222ce9964b1939546999e3fe2a6fe73": [
+   16
+  ],
+  "f8c7ddeb42b2452d21540954ef4c6489c9de396c05e8fa9522ca549cd6040745": [
+   17,
+   18
+  ],
+  "2d04aff17e62a171c6bc79ec60b24975aef22aa7b95d47eb6e267c779d9c4457": [
+   19
+  ],
+  "f7ab902f5991c50931fb0ab41c62eb91203ff22dd27d0c4c4c59a3e2a295dd43": [
+   9
+  ]
+ },
+ "desktop_devices.py": {
+  "a63e12309f22a4ffc558a06fbf5ef45ba1823a53fa87d1043c454c18be94ecf5": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "desktop_lyrics.py": {
+  "0ea389d98b5fdc75f396006ef4b4f2b8d7b82828f3032165573ed2080981310c": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "desktop_media.py": {
+  "058222b422d23b6731d45583480a6b03d575c24714fc1410f5a3c1af9bc6b945": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   9
+  ],
+  "218fd99e3e51020df64e0418df053da21bca6ed7626a7842710f7dbdca28a113": [
+   19
+  ]
+ },
+ "desktop_monitor.py": {
+  "eb263a4b72997935412f0a24b95990ba4b23efad23ceac362ef1bd58371e61d3": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "desktop_mouse.py": {
+  "12cb3b4275ba0c12e3415213d94defea3f277c7493ee0e22a24492d15b712412": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "desktop_playback.py": {
+  "5852f0b05c1efc224391ea911d3554c7ffde640578f389f722bc9b7cd9174f08": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "desktop_radios.py": {
+  "8566971218a0beded92a79b45c909f3993c1ad3b264f80404af701a6b8514347": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "docs/editor.md": {
+  "5ca9834481e34062728f2282a82117e73e4f4596bb151204c3a1f4261f4bc5a8": [
+   13
+  ],
+  "45ad8bb8c8ad84dc8009e839781425564783d46ac4a42d815b50e535a7132cce": [
+   14,
+   15,
+   16
+  ],
+  "91cc47653b24f2c282dd19ebf95e11645c11f57b0f0b31cf477a3134596cf7b3": [
+   17,
+   18
+  ],
+  "cf6ae8152b192ed163be989a97f8793ffbd0053cca8c91a5de164e93898d25d8": [
+   19
+  ],
+  "1762c039fe339493d66ca6c3bbfbc229de98151611e6968609016cefd7f2786f": [
+   9
+  ]
+ },
+ "docs/guide.md": {
+  "afada6f9d5c32e928e905d852070b7b4a32927cf900e274a44513726920a6d43": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "8b8462ce9a2b7717066b7882377311dbc0ea747eac82beb3bd93a17e62e933c8": [
+   9
+  ]
+ },
+ "docs/linux.md": {
+  "d2a71078391794845821b0feeb409dab8038d7a298fa9d2c2ece33a7591f6797": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "95da039c24758038d2f45b220d100282847a351b60e1681d90a31c06f2373edb": [
+   19
+  ]
+ },
+ "docs/windows.md": {
+  "0ac1f50503649a10597df8251b84307aef4752ddaa9e243ac6fa444dd89c762f": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "7b6303a703c6dd3356744a03f28b676e798efe456a1ef8f449021d8008a3e292": [
+   19
+  ],
+  "1e74196319667001d9808737edda44b0f75a4d8e14172471d45cff82858553bd": [
+   9
+  ]
+ },
+ "editor-geist.ttf": {
+  "2c460a7a71063e53491f343d44b382267bc0cf496e31db64865f962af3152e68": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "editor.css": {
+  "66f0bf4e6a53cf1d4b3b7dfe23ef9d2b6d35882f54ade312138083d5827698e8": [
+   13
+  ],
+  "65fd5f19978ff03716e2fda95f68a3490b45a7d2a8c874776569d0e066de8187": [
+   14
+  ],
+  "14fc4b537b0f754351cf3860b8d8cacd7ef09ab9ec79203b2a203f7b68e66741": [
+   15,
+   16
+  ],
+  "12bfa075ce41c95b369e1ddb98b67df5ca3e63e4b478cb39c78d1bfbb8349287": [
+   17
+  ],
+  "9de95324461068d94885d0bfe797691ef00500c992aabb497af247c17940c412": [
+   18
+  ],
+  "68abeb2456fe9ad45f36411aebca6f2b4d54162ae774bdf61884ac8a47d96ad8": [
+   19
+  ],
+  "d3bc98da7910d68b7fed457f25cee0eb69b6f846931cc112d4cb1d4234296a8b": [
+   9
+  ]
+ },
+ "editor.html": {
+  "d0152fe9c3ef111273b143fb014d51dbf7108ddbcd22f806134d5a5e4b31bf87": [
+   13,
+   14
+  ],
+  "79f0cf22a5be41c1c1d74bd49c4a084a850a3642f7566918306fe552804c126e": [
+   15,
+   16
+  ],
+  "50f8bd0fd680795e8cf26f50863a08243de5b9ee137193c14e44bc44497b5a80": [
+   17,
+   18
+  ],
+  "70f9c58306b1627f63133b0269bedddd25bf3ea413783668262dd30c89ccc120": [
+   19
+  ],
+  "0e4a66cb2559c3bab3b8aa1322c3015ca7ae85b9705550b3ec57287452cd87bd": [
+   9
+  ]
+ },
+ "editor.js": {
+  "739541bd2b5e431d2c3fe9758d795e85cd40b4bfad62214b33050fcc7edc264b": [
+   13
+  ],
+  "c1136abe518cfa530ed8650868de61fbaf5d429ddc65de41ddc2b858e0145da0": [
+   14,
+   15
+  ],
+  "c82100cc6bbaa16021e9fc057057bfb79187290a5f6c2f8f54710fa083e54f01": [
+   16
+  ],
+  "15419bdfa5ab19ebe1ec1ba40169ce6f9e76372b77fb05bce8b924cc901032ca": [
+   17,
+   18
+  ],
+  "0131a2a0cb210fc0e3c9f7b631d500c5203cbb33bbf804116f44e13b593d4303": [
+   19
+  ],
+  "65d899f465f1e570f679262ef64a448c5355cdb719238e9f3d5ac561e2a8d2c9": [
+   9
+  ]
+ },
+ "editor.py": {
+  "a85a8b04fabd6835ee2e8749f2e067289764a1332e3c0d3dbb42893e59b743f0": [
+   13,
+   14
+  ],
+  "aa48a440220d29a7944b6076c855ef7736a2a2c34106732bb174defeb2d71a79": [
+   15,
+   16,
+   17,
+   18
+  ],
+  "86a1fc0160d2589db861cd5a0c322eaf1551c297a6d47c98a03f09919da8af6c": [
+   19
+  ],
+  "64072c01f0abdf201fe7d3e7a8b730d419b258f7e211e7780a3c41096816e5fe": [
+   9
+  ]
+ },
+ "install-linux.sh": {
+  "eb0c366764792959e75a0a3dd68a0b6a924c72668066149d8c4b1ae6136379ba": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "install-windows.cmd": {
+  "579a92dea2c9c2448b6b7db1e820ba1fe62cc6a3c17b87d8d6796be39391324e": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "linux_shortcuts.py": {
+  "0ba56847808822e1bd331b89a44e18df3c5d9cc7d487e93206bafdfbca2fb3c0": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "5b3c12debd5e4b4ca2a8825341288d6fd28584ad68bfdd4c45ea654a350b20e0": [
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/AKONY-License.txt": {
+  "54729e68a2fb210b4f1fdb9ab21edfe2eb946d067325c8af237980fe3fd19c89": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/BBHHegarty-OFL.txt": {
+  "b7700a1288dc09574627e0ce1380f63585b2d51fc1793344d8c59cfcfd645e47": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/Geist-OFL.txt": {
+  "930853ee1daa68554d9e35c8a9175affb74f699fad9a5da6ee5ebe76379d9137": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/Kubeon-License.txt": {
+  "f33eeac398e12fc0ef4b304849923b33d6f6060d28f6ba69597b951851162ca3": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/Simple-Icons-DISCLAIMER.md": {
+  "351f58ed7756a1e87ec0565dbd94531fdaa41e59279d990a6a17253923d37512": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/Simple-Icons-LICENSE.md": {
+  "e43ad2b5f43c4798f7ceb92c259f4b854d59eb9dee3f4321ea0185758d7dea7b": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/barlowcondensed-OFL.txt": {
+  "10b0e6bb43166a50fbe7cde2895bd7f703738a5da843acb5c97c95dc9ea26817": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/gloock-OFL.txt": {
+  "9c1806e8ad28b7f467d8d59eb4b4abf3e2759abd83091c096f4d650407b9e19d": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/glyphs": {
+  "ddf6e26ccc6df3f5aa03d8eae2b9ebed80f3355d13f088fb30af3ad8d371e9e1": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/navigation.json": {
+  "b0a8bb0cd3ec5d78aadeea0ee55947f6132ba2e28fb651d814556310e131ebf3": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/prompt-OFL.txt": {
+  "3e45020a02916d48f7a55d31779530efa25fd8c84dd30d373f7a23edfbe2de5a": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/assets/world": {
+  "b70f8d6155968e8f2d08ffe4bc4f4d755d874dc4324e826b9c6dd81c96b31549": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "monitor_core.py": {
+  "2e6b407375b497ff3aad8686b41bfc358c5831916f46b7d53987fba7644afaf5": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mouse_protocol.py": {
+  "13900773528fac32845107756c9cf77f7a05ff24fe462415eea78542afb7a333": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "pc_art.py": {
+  "e000581d920f109257fe0f3e1a37a6a189645829bf796b4e19b12dd0bb6f45ef": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "pc_metrics.py": {
+  "e8ad1ee1b558153e56844753b0b09b48bd3042fd44232ca0e1accebfa43ef239": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "pc_processes.py": {
+  "5b3d99534fa103eec550c9ac0e9702849df5411eba04393a3bfa45638888fa6a": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "playback_core.py": {
+  "7ccf7c4d5f4d2600ab4a1e73fb6144600097fc3c6ac5f854b0bb301e67ce1df5": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "requirements-windows.txt": {
+  "973dd956c61b1594cdeea02918bcdd47da22c9e70abec6630bf60534774f59a5": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "setup.ps1": {
+  "c732590ce6bf7ca69f39e6efc3460a14a9d8175b6515a32efb33fb38ff7dd426": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "6ad13ec0f6600eb87b8b82a60ea3b1f5b602ec44a51544dcdde2d2464b568432": [
+   19
+  ]
+ },
+ "setup.sh": {
+  "07b9a2993d66a5c25b10039bbae8823f50bd201cd5cafc6ae31482dcfbeeebaf": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "29ea9da890b60ff519fea7674ab705c16db8b498be1d30f0882190e2817e3f6c": [
+   19
+  ]
+ },
+ "snip.js": {
+  "a9593fc3444b67c3c6079ed5a25d1b32649ea73deaeb8b97fc44578cc56a3d10": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "start-editor.cmd": {
+  "bbccf812881b50e2b7cec544495c9e6135ca4cbcd1e94e7dabd821036b8f0301": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "start-windows.cmd": {
+  "a4a71e508d500c94efdb38622f173f888e7b704b4388bad96cfc6fc0f8b73b43": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "startup.py": {
+  "d1335bcd7ae18ecb5e4dc18dfeaf9f55a0e4ab9b3edd20b2b7c3820fd0d69c94": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "tests/slider_orientation.js": {
+  "a5abaa84fd66ac7653d1557c2d27fb07258d5b72e1e8e8b913ce237c6057b692": [
+   13,
+   14,
+   15,
+   16,
+   9
+  ],
+  "ad766ce8fa086caf0863bd06c4588a542a5dd0cce24f73335ca226a09bd9e279": [
+   17,
+   18,
+   19
+  ]
+ },
+ "tests/test_backlight.py": {
+  "fae84ddc6cf609eea70486dd1301733cac862f46f31d24c15caef70b52b34309": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "tests/test_custom_apps.py": {
+  "2377741fb9d8d5fb82b40b4ac6038aefabff04681945289a1f8444960ce1a6e7": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "tests/test_desktop_files.py": {
+  "d3174ec45d6c33e1b469b1a24878a382d347db04d4a2670535ae5cf34e955532": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "tests/test_desktop_lyrics.py": {
+  "9b99d9c9acbd56570cb8565407c73161ce9f81ac8fb711ab8d972b0c3753dfbc": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "tests/test_desktop_palette.py": {
+  "e42b1d3a3c124da4271de82db8fe78664e815bc59afd99b4c95d1a5244307ccc": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "tests/test_layout.py": {
+  "7bde495427f80415fe805dbb950a1cc56f260863eedffd7a5c0fa5a531fa9fc0": [
+   13,
+   14,
+   15,
+   16
+  ],
+  "258c6f60c2765132f64d2347f645395a9bc1da8ea50102b8ffc69e3b82878951": [
+   17,
+   18
+  ],
+  "b6b95764be1365a72689737cc84f2fafa03b63eaf69ccfb4d5345455a8f2108b": [
+   19
+  ],
+  "3ee6ad31c282db2888f115a23b682326f4dd34b260d441cf404b46e9caeed7e2": [
+   9
+  ]
+ },
+ "tests/test_pc_art.py": {
+  "48fa22521113345624fbb69fe70e9b5df747c871eddca92b969439ae57274b34": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "tests/test_platforms.py": {
+  "0ab25f296be0827fd5cb530915852c528e1d2c048973013125398a4024669e05": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   9
+  ],
+  "c6fb60c664619e6e44c1ff3efa9247a086215a904ae2c4894eff6f5b3093068e": [
+   19
+  ]
+ },
+ "tests/test_process_actions.py": {
+  "811b43fb61e2be90d58c6914a676dbcc82ec7d9535b7c43ee06a79223ac971cb": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "tests/test_startup.py": {
+  "5c905f38dd2ef0e16841f9c1232a3b3a80d6a77f894359a1cf42181078e29b6d": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "19886c41c4d6d9f97c05e8af0e1c9596a0492e4f67ed65b2619fd7f0e982a0e0": [
+   9
+  ]
+ },
+ "tests/test_transport.py": {
+  "4148a315e31abb6f5e9b3b3916a614dde608824acd50f0075bfecae994890773": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "bee5c7b7c24f10b71f538f45c9a9ef95bfd66b8fe134e7853b6d5b57c5c660f9": [
+   9
+  ]
+ },
+ "tests/test_wallpaper_sync.py": {
+  "bfb0fbafebdccc985ef2229de65209054382f3e66d575366554bcfa62e816dc9": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "tests/test_widget_settings.py": {
+  "74407839b0d5e7d878a1b2bd3ae57d7dc59779f143abc12312ffa61fae98b176": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   9
+  ],
+  "e313a402ed51f446058ce45577b54f5d3047050b536d440697a38071cbd526dc": [
+   19
+  ]
+ },
+ "usb.py": {
+  "b3506e46740129936559a63066429f57f45aaacfef871a7257428a7443ff782f": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "wallpaper_events.py": {
+  "e17cf14a9ba388770abe44f8c4312e0d41f3fb5be9b23652de2ae2485919a2d7": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "wallpaper_sync.py": {
+  "aa33fab1236afa5d7388a47d20b8af3ebad3cf7cd9b74235f55d83d69aeee5cb": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "website_icons.json": {
+  "9734564a0e2d67e579b5674fee95e0ef66d4f83746cd27d13dc41c7bdec8e94a": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "wifi.py": {
+  "279a1402b111b501b11eacfce829dae1462adb14c620c91d995f5f79541147f1": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/__init__.py": {
+  "3e65bf6cc1bbd4a0da6cd8e0290362715d38fae101e83412b483e2605c502b0b": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/audio.py": {
+  "2479e096fbcd21a7d1557a8a43e2b9462f4297cfc91c3a2e2e3ce3b9f7ac9584": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/counters.py": {
+  "089a61a51bb5b9a991dbb629c8dd6fe9b5748940d125fb34f5364f4f521e77cc": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/devices.py": {
+  "0bb372f09cc69f43646138c9c9866861b3df5c2cc659e12b806bc415dde68c6f": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/media.py": {
+  "24eac8aa720d50e79f817fc1ef071e0cfab56604bc2e35fecedf2e904ebacef1": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   9
+  ],
+  "0213622699b83503cbf2206e32db881883138d20de8210d0ea0f8ec0e1a9d389": [
+   19
+  ]
+ },
+ "windows_backend/monitor.py": {
+  "6b3a7747d20316e359ed6e30bea49972b46ffb08207d369c5260696f7b17f8e7": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/mouse.py": {
+  "742c24bca477b116e6ed261c71e3d3c554e8dbaf19d30b5a679e2db0c1a0beaf": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/radios.py": {
+  "3945cc0b42064a0b63806ba98f63b22ee0fec6df2d2d8f8fc2b2968a3d7f8378": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/runtime.py": {
+  "7cc484192b675e449f7424afad11377f2f8e72adf2d33f0e9813413a9d3e59f9": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "windows_backend/shortcuts.py": {
+  "bbbcd8b649ea9da9c56ee536619d008c0c7b32b2d6b6945a5aaaaadf80a3d27f": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "zweiscreen.py": {
+  "b569cbad949d84a765bf9afca2b9b8171f2db4338e80937d53d9e898cc12a633": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   9
+  ],
+  "7d4a2581d225813fa7de79216bd6b970d850c8912cc2e21cba8d594b57589be0": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/font/kubeon.otf": {
+  "2e32deff31f3a27335d03059c403e264daeb4a689d7f717d509de3477ffec04f": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/jewel_case.webp": {
+  "29ca57687746cc1490d0ba1a85605518edc37c798d0bdbc54aa78652ed37c2ae": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/calendar_blocks.png": {
+  "7d654443f37621845079f9dda14a6d967dccb5baf5bdd53214ac118d4f8f6567": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/calendar_circuit.png": {
+  "7ccc9619d75d9652c585fa987d3875a6a58f661f2ab0307787d0a86d7806092a": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/calendar_orbit.png": {
+  "062e25075c2019dc6b5b3a7a24fd21537598153ebfddc9711814fedcd42d70dd": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/calendar_weekday.png": {
+  "16b411ffff73ce17308bed65065408850c7a5091d4b109d0f041106ee0e0da02": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   9
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_blue_flame.webp": {
+  "0c65bff50b1424405941597ccef3b8bfd0af475f5aaea565a0563258426e9e90": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_cherries.webp": {
+  "256f515e7f415fd143d6e93d9338d9158964588a3f88f6b94ea14ecfdea21d87": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_clouds.webp": {
+  "c5e740ed559c6325fce0575d162cb5f07782ac6dc5f18e6735f5adc380cea79b": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_gingham_stars.webp": {
+  "5bf01dd65dab8ddb5302cf83ff73613881e03684fc5217264e4eb6f1b58bcccd": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_haze.webp": {
+  "b05ddbd724bf4f4daece803610168cc68b5ba53f2b46fe7036166f20a346a218": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_ripple.webp": {
+  "4de105a0955aa84ed5649224771d5daaa37fe0c87e7e393467bc9abf457714ae": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_starlight.webp": {
+  "0476e96ab9a9af5de456aa6e5e251a5d90b16f5bbf9ffa19162148f803954ff4": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "editor-icon.svg": {
+  "4a433817ef27a81ce86fd456c5b0e2649f3cdaed40b8961db3409174d5e7080c": [
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_blueberries.webp": {
+  "758011858875ace8225533116727ecb98e79d3cbadb018725a9b9ba83300a92d": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_cherry_bows.webp": {
+  "863ecdd7cd35c35f0ed41a5e22e1cb27406563273513cf4814d7db5767faba89": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_cherry_stripe.webp": {
+  "bdbd79ba229af16d7a6a17dd3a55a71ab963de709e8342281513b16d4db51028": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_citrus.webp": {
+  "2d3345aa187c5dac595556b04b369d8dc603be3411c0e205c2485dd89e115ebd": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_daisy_check.webp": {
+  "f77170f713dff6e964809c72846e3dd9c74af367df2a883979cac64e4a9c3536": [
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_flight.webp": {
+  "10df1577070c2bc4eb578564dafe506c4e283ffa6648e5ffc926daba58a6c7e2": [
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_frost.webp": {
+  "ef347d9261e718d9bbf34b8b95651b7a448a43812808616a190d42dd00b2c16a": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_lemon_berry.webp": {
+  "cdf96feaaf72aea10000c07b9e7ef90dfa4b59bc806ee628b078b006ca2e4301": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_lemon_stripe.webp": {
+  "e5f211cc3a7191c0011bab5314d947fb425445ce2f0d0e4ef663ef5af87d1ff4": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_navy_check.webp": {
+  "3173fde2efdbb2830843ae8ec719b7161e326a26bd0843d85d06f463bab425b5": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_navy_stars.webp": {
+  "81c0d0372e2a0802fb9d7d4a363d8c11da98a33fb0be22305e3e6bc5094865f5": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_ocean_silk.webp": {
+  "2b5608df6c11a90fccd31855890252cf62abd176aa034f90b3fc33cdc89d01c7": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_plaid_stars.webp": {
+  "4b1b6204365da4848bbc6ed9eee1da5ea729d7757f8d293eed383865e8a0a140": [
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_rose_check.webp": {
+  "fc8e1bb62cbc15dfae46f616d9ab71905cbc6f1b39acce63be251573866ef59c": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_rose_garden.webp": {
+  "06877d658e9b7ee1356ded3693a5494c9c53335a7b9f3b3cadb58caf9ba990cd": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_star_spiral.webp": {
+  "62455b747ba356675829aea036b1a6e675cbe8b2c00c27c0d28429e542951e65": [
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_strawberry_ribbon.webp": {
+  "fbf97849b02988b5fe834e385576b80ef1f8079763a67b646cdfa93cf9210775": [
+   16
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_argyle_stars.webp": {
+  "a7bbbddc7fbb83fab0068b466a9df279869251adc1ba2b55329483ac65c3f0c5": [
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_citrus_berry.webp": {
+  "1574a8c8bef401400bcb3324533ef7179d556dd26cdd227a0a860aa3983c807c": [
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_pink_cherries.webp": {
+  "d886548e8d399452cbc01bb7ff02c5e6eb55ae3b7ffdecab7af4bd06782257f0": [
+   17,
+   18,
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/cassette_4.webp": {
+  "808be0dc25a761c2960c629de2852f78da5364a698c72952955f20f8544c833b": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/cassette_5.webp": {
+  "ace80ffb003bdbf9e9cf4aa8e17391484e58b0adcfa4ba16fa98198c76684dd3": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/cassette_6.webp": {
+  "70a57943ae199c58c26183c209a0bb274ed2ba3c3d6eea17adc030ec13f0fb42": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/cassette_7.webp": {
+  "304ffeede68283767b39632aeb472a45d43a6652ad18f54ab8891978b5a6bcc6": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_bg3.webp": {
+  "6f1c7797307412e71e3a0559ffc22384ab78c1f7dd5bfd874ec7ed549042ba7d": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_bg4.webp": {
+  "8ce06051fa130045ccc131e8ebc9946b0679d678c1ac505e7f56cb688542fcc1": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_bg5.webp": {
+  "763ac648f52c0e0ba313bcf9cc86107161ff999a0cf3a09822568136f526ca64": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_bg6.webp": {
+  "6155f5f73a1009a0e321a4337b1167467fa741adde257bda7bac6a7fe509b288": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/widget_bg7.webp": {
+  "f92df32c675e0899b27439be3fcc4d57d427b14d546952cf5d64d2a2faf0e068": [
+   19
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/calendar_coral.png": {
+  "97360a3a95b0d7896b7167de2a2d2840683f0e7ace23ab520e6cb461fa21bdba": [
+   9
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/calendar_blue.png": {
+  "21c44d1cc32af836559b2dc76163446b00c324e56a36892806f88cc617cbb4c4": [
+   9
+  ]
+ },
+ "mobile-native/app/src/main/res/drawable-nodpi/jewel_case.png": {
+  "7ac043bf3cc3510b4c6bb38afb8fc80cab2d46617b39ef13e117a7207a718b5d": [
+   9
+  ]
+ }
+}

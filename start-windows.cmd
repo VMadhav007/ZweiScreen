@@ -2,20 +2,7 @@
 setlocal
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
-    py -3.12 -m venv .venv
-    if errorlevel 1 goto failed
+    echo Run install-windows.cmd first.
+    exit /b 1
 )
-fc /b requirements-windows.txt ".venv\installed-windows.txt" >nul 2>&1
-if errorlevel 1 (
-    ".venv\Scripts\python.exe" -m pip install -r requirements-windows.txt
-    if errorlevel 1 goto failed
-    copy /y requirements-windows.txt ".venv\installed-windows.txt" >nul
-)
-if /i "%~1"=="--setup-only" exit /b 0
 ".venv\Scripts\python.exe" zweiscreen.py %*
-if errorlevel 1 goto failed
-exit /b 0
-:failed
-echo Check that 64-bit Python 3.12 with the py launcher is installed and the bridge port is free.
-pause
-exit /b 1
