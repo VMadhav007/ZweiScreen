@@ -1,34 +1,69 @@
 # Install ZweiScreen on Windows
-### Windows quick setup
 
-On Windows 10 or 11 x64, open **PowerShell** from Start as a normal user. [Review the script](https://github.com/VMadhav007/ZweiScreen/blob/main/setup.ps1), then paste this line and press Enter.
+You’ll need Windows 10 22H2 or Windows 11 (64-bit), internet access, an Android 10 or newer phone and a USB data cable.
+
+**Choose one method** · [Automatic setup](#automatic-setup) · [Manual ZIP installation](#manual-installation)
+
+## Automatic setup
+
+**Recommended for most users.** This installs the bridge, the program that connects your PC to your phone. You can skip the entire manual section.
+
+### 1. Run the installer
+
+Open **Start**, search for **PowerShell** and open it as a regular user. Paste this command and press **Enter**.
 
 ```powershell
 irm https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.ps1 | iex
 ```
 
-Approve missing dependencies when prompted. Choose whether to start at sign-in. The bridge runs in the background and the [editor](http://127.0.0.1:8766/) opens on first install.
+[Review the installer](../setup.ps1) · [Installation locations](desktop-installation.md)
 
-Android is optional. To install or update it, enable USB debugging and connect one unlocked, authorized phone before accepting the USB prompt. You can rerun setup later with the phone connected.
+### 2. Follow the prompts
 
-**Updates** use the same command. Close any old manually launched bridge before the first migration. Setup preserves sign-in preferences and checks the installed version before downloading a bridge archive. For a manual installation outside the standard location, remove its startup entry first.
+If **Developer options** is hidden, go to **Settings → About phone** and tap **Build number** seven times. On Samsung, look under **Software information**.
 
-See [management commands, paths and uninstall options](desktop-installation.md). The instructions below are for manual ZIP installations only.
+Approve any missing tools and choose whether ZweiScreen should start when you sign in. When asked about Android, choose one option.
 
-Use a 64-bit Windows 11 PC or Windows 10 22H2, an Android 10 or newer phone, and a USB cable that carries data. You need internet access during installation. Allow about 15 minutes. The **bridge** is the program that connects your phone to your PC.
+- **Install over USB** — Enable **USB debugging** in Android **Developer options**. Connect one unlocked phone, accept the debugging prompt and say yes to the installer.
+- **Install the APK yourself** — Skip the USB installation prompt. On your phone, open the [latest release](https://github.com/VMadhav007/ZweiScreen/releases/latest), expand **Assets** and tap **ZweiScreen-…apk**. Open the download and tap **Install**. If prompted, temporarily allow installs from your browser, then turn that permission off again.
 
-## 1. Download both parts
+### 3. Check the connection
+
+Enable **USB debugging** in **Developer options**, connect the unlocked phone and allow debugging for this PC. Open ZweiScreen → **Metrics** and check that the readings change. The [editor](http://127.0.0.1:8766/) opens on your PC after the first installation. [USB and Wi-Fi help](guide.md#connection-help)
+
+**To update**, run the same setup command again. If you’re switching from a manual ZIP, remove its startup entry first using the [manual removal command](#uninstall-the-manual-zip).
+
+### Uninstall automatic setup
+
+Open PowerShell in any folder and run this command.
+
+```powershell
+py -3.12 "$env:LOCALAPPDATA\ZweiScreen\app\manage.py" uninstall
+```
+
+You can also remove **ZweiScreen** in **Settings → Apps**. If the Python launcher is missing, use the 64-bit Python 3.12 executable that ran setup. Your settings and pairing data are kept by default. [Removal and purge options](desktop-installation.md)
+
+Uninstall the Android app separately. Turn off USB debugging if you no longer need it.
+
+---
+
+## Manual installation
+
+**Only follow these steps if you skipped automatic setup.** Keep the extracted folder in place after installation.
+
+### 1. Download both parts
 
 1. On your PC, open [ZweiScreen Releases](https://github.com/VMadhav007/ZweiScreen/releases/latest). Expand **Assets** and download the file named **ZweiScreen-Bridge-windows-…zip**. Skip the two **Source code** downloads.
 2. In File Explorer, open **Downloads**, right-click the ZIP and choose **Extract All**. Choose a permanent folder under Documents. Open the extracted folder until you see **install-windows.cmd**. If extensions are hidden, enable **View → Show → File name extensions**.
 3. On your phone, open the same release and download **ZweiScreen-…apk**. Tap the download to install it. If Android asks, allow installation from your browser for this step, then turn that permission off again. Open ZweiScreen.
 
-## 2. Install Python and the USB tools
+### 2. Install Python and the USB tools
 
 1. Download the [Python 3.12.10 Windows installer (64-bit)](https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe). Run it, keep the **py launcher** enabled, select **Add python.exe to PATH** and choose **Install Now**.
 2. Download [SDK Platform-Tools for Windows](https://developer.android.com/tools/releases/platform-tools). Extract the ZIP. Move the inner **platform-tools** folder to your user folder. Check that opening it shows **adb.exe**, the tool Windows uses to talk to Android.
-3. Click the File Explorer address bar while inside that folder and copy the full path. Search Start for **Edit environment variables for your account**. Under **User variables**, select **Path → Edit → New**. Paste the folder path and click **OK** in each window.
-4. Close any old terminals. Open the extracted ZweiScreen bridge folder, type `powershell` in its address bar and press Enter. Run each line separately.
+3. In File Explorer, open **platform-tools** and copy the folder path from the address bar.
+4. Search Start for **Edit environment variables for your account**. Under **User variables**, select **Path → Edit → New**. Paste the path and click **OK** in each window.
+5. Open the extracted **ZweiScreen bridge** folder. Type `powershell` in the address bar and press Enter. Check both tools.
 
 ```powershell
 py -3.12 --version
@@ -37,18 +72,32 @@ adb version
 
 Expect Python 3.12.x and Android Debug Bridge version information. If a command is missing, check the launcher or the Path entry above, then open a fresh PowerShell window.
 
-## 3. Connect your phone
+### 3. Connect your phone
 
 1. On Android, go to **Settings → About phone** and tap **Build number** seven times. On Samsung, look under **Software information**. Enter your phone PIN if prompted.
 2. Search Settings for **Developer options**. Turn on **USB debugging**. Leave wireless debugging off.
 3. Connect your unlocked phone to the PC. In PowerShell run `adb devices`. Accept **Allow USB debugging** on the phone only for a computer you trust. Run the command again. Look for a single serial number followed by `device`.
 4. If you see `unauthorized`, unlock the phone and accept the prompt. If the list is empty, try **File transfer** in the phone’s USB menu, another data cable or port, then the [manufacturer’s USB driver](https://developer.android.com/studio/run/oem-usb).
 
-## 4. Start the bridge and check it
+### 4. Start the bridge and check it
 
 Double-click **install-windows.cmd** in the extracted folder as your normal user. Wait while it downloads packages and creates a private Python folder called `.venv`. It starts the bridge and adds it to your sign-in programs. If Windows Firewall asks, allow access on trusted **Private** networks only.
 
 Open [the editor](http://127.0.0.1:8766/) on this PC. Open **Metrics** on the phone and check that PC readings appear. Click **Refresh phone** in the editor with the app open. To try Wi-Fi, put both devices on the same home network, then unplug the cable. Reconnect USB if readings stop. Avoid guest Wi-Fi and keep port 8766 local.
+
+### Uninstall the manual ZIP
+
+In File Explorer, open the original folder containing **install-windows.cmd**. Type `powershell` in the address bar and press Enter.
+
+```powershell
+.\install-windows.cmd --remove
+```
+
+After the command succeeds, close the terminal and delete the extracted bridge folder. Uninstall the Android app separately and turn off USB debugging if you no longer need it.
+
+**To update instead**, run the removal command in the old folder, extract the new ZIP, install the matching phone APK and repeat step 4.
+
+---
 
 ## First run
 
@@ -60,8 +109,6 @@ Press **Win + R**, enter `shell:startup` and look for **ZweiScreen**. Keep the e
 ```
 
 Keep the window open during manual use. Press **Ctrl+C** to stop, then double-click **install-windows.cmd** to restore automatic startup. For USB only, use `.\start-windows.cmd --usb` for the manual launch.
-
-**Update or uninstall.** Run `.\install-windows.cmd --remove` from the original folder first. To update, extract the new bridge, install the APK from the same release, run the installer again and reconnect USB. To uninstall, delete the extracted bridge folder after removal and uninstall the Android app. Turn off USB debugging if you no longer use it. [Pairing and connection help](guide.md#connection-help)
 
 ## What Windows provides
 

@@ -10,14 +10,23 @@ Turn an Android phone into a control panel for your Windows or Linux PC. Launch 
 
 ## Installation
 
-You'll need Android 10 or later, a USB data cable and internet access for setup. **Quick install** sets up the desktop bridge for you. **Manual install** runs it from a ZIP folder you keep on your PC.
+You’ll need Android 10 or later, a USB data cable and internet access. Choose **one** setup method.
 
-| Desktop guide | Quick install | Manual install |
-| :--- | :--- | :--- |
-| [Windows 10 22H2 or 11 (x64)](docs/windows.md) | [PowerShell setup](docs/windows.md#windows-quick-setup) | [Windows ZIP and APK](docs/windows.md#1-download-both-parts) |
-| [Linux](docs/linux.md) | [Ubuntu, Debian, Fedora, Arch and openSUSE](docs/linux.md#linux-quick-setup) | [Debian and Ubuntu ZIP and APK](docs/linux.md#manual-installation) |
+### Automatic setup (recommended)
 
-Quick setup can install the Android app over USB. To install it yourself, open the [latest release](https://github.com/VMadhav007/ZweiScreen/releases/latest) on your phone and download the **APK** under **Assets**.
+Open your PC’s guide and paste one command. Setup can install the Android app over USB. If you prefer to install it yourself, skip the phone prompt and use the **Android APK** button below.
+
+[![Windows setup](https://img.shields.io/badge/Windows%20setup-1265B0?style=for-the-badge)](docs/windows.md#automatic-setup) [![Linux setup](https://img.shields.io/badge/Linux%20setup-994016?style=for-the-badge)](docs/linux.md#automatic-setup)
+
+---
+
+### Manual downloads
+
+[![Download Windows ZIP](https://img.shields.io/badge/Download%20Windows%20ZIP-1265B0?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-windows-1.7.20.zip) [![Download Linux ZIP](https://img.shields.io/badge/Download%20Linux%20ZIP-994016?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-linux-1.7.20.zip) [![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-147450?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-1.7.20.apk)
+
+These buttons download **v1.7.20** directly. For newer versions, check [GitHub Releases](https://github.com/VMadhav007/ZweiScreen/releases/latest). Use the same release for your PC and phone.
+
+**Manual guides** · [Windows 10 22H2 or 11 (x64)](docs/windows.md#manual-installation) · [Linux (Debian or Ubuntu)](docs/linux.md#manual-installation)
 
 [Desktop commands and install locations](docs/desktop-installation.md) · [Build Android from source](mobile-native/README.md#build-and-sign)
 
