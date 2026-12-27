@@ -50,7 +50,7 @@ import kotlin.math.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.drop
 
-private fun files(p: Map<String, String>, kind: String) =
+internal fun files(p: Map<String, String>, kind: String) =
     p["${kind}Items"].orEmpty().split('|').filter { it.isNotEmpty() }
 
 private fun artDir(ctx: android.content.Context) = File(ctx.filesDir, "art")
@@ -317,17 +317,25 @@ fun Library(kind: String, selection: String = kind, close: () -> Unit) {
     }
 }
 
+// Avoid a burst of native image and poster decoders when the page appears.
+@OptIn(ExperimentalCoroutinesApi::class)
+private val artworkDecoder = Dispatchers.IO.limitedParallelism(2)
+
 @Composable
-private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper: Boolean = false, fit: Boolean = false, muted: Boolean = false,
-                    crop: MediaCrop? = null, onAspect: ((Float) -> Unit)? = null) {
+internal fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper: Boolean = false, fit: Boolean = false, muted: Boolean = false,
+                    crop: MediaCrop? = null, frame: IntSize = IntSize.Zero, onAspect: ((Float) -> Unit)? = null) {
     val ctx = LocalContext.current
     val file = remember(id) { File(artDir(ctx), id) }
     val movie = video(id)
+    val zoom = if (frame == IntSize.Zero) 1f else crop?.zoom ?: 1f
+    var posterReady by remember(id) { mutableStateOf(false) }
+    var covered by remember(id, play, fit) { mutableStateOf(false) }
     val drawable by
-        produceState<android.graphics.drawable.Drawable?>(null, id, thumb) {
-            value = null
+        produceState<android.graphics.drawable.Drawable?>(null, id, thumb, frame, zoom, fit) {
+            // Keep the current frame visible while a larger shared crop decodes.
+            if (!muted) value = null
             value =
-                withContext(Dispatchers.IO) {
+                withContext(artworkDecoder) {
                     runCatching {
                             val limit =
                                 if (thumb) 210
@@ -345,13 +353,13 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
                                                 MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
                                             )
                                             ?.toIntOrNull() ?: 9
-                                    val scale = min(1f, limit.toFloat() / max(w, h))
+                                    val target = decodeSize(IntSize(w.coerceAtLeast(1), h.coerceAtLeast(1)),
+                                        frame, fit, zoom, limit)
                                     val bitmap =
                                         r.getScaledFrameAtTime(
                                             0,
                                             MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                                            (w * scale).toInt(),
-                                            (h * scale).toInt(),
+                                            target.width, target.height,
                                         )
                                     android.graphics.drawable.BitmapDrawable(ctx.resources, bitmap)
                                 }
@@ -360,22 +368,23 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
                                     decoder,
                                     info,
                                     _ ->
-                                    val side = max(info.size.width, info.size.height)
-                                    if (side > limit)
-                                        decoder.setTargetSize(
-                                            max(1, info.size.width * limit / side),
-                                            max(1, info.size.height * limit / side),
-                                        )
+                                    val source = IntSize(info.size.width, info.size.height)
+                                    val target = decodeSize(source, frame, fit, zoom, limit)
+                                    if (target != source) decoder.setTargetSize(target.width, target.height)
                                 }
                         }
                         .getOrNull()
                 }
+            // Finish extracting the poster before acquiring the playback decoder.
+            // A failed poster must not prevent the actual video from playing.
+            posterReady = true
         }
     val aspect = drawable?.let { it.intrinsicWidth.toFloat() / it.intrinsicHeight } ?: 0f
     LaunchedEffect(aspect) { if (aspect > 0 && aspect.isFinite()) onAspect?.invoke(aspect) }
     Box(M.fillMaxSize().clipToBounds().cropFrame(crop, aspect)) {
         val image = drawable
-        if (image != null) {
+        // Keep the poster through the fade, then skip it behind opaque widget video.
+        if (image != null && !covered) {
             AndroidView(
                 { ImageView(it) },
                 M.fillMaxSize(),
@@ -392,13 +401,17 @@ private fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpaper
                 onDispose { animation?.stop() }
             }
         }
-        if (movie && play) key(id, fit, muted) { Video(file, wallpaper || muted, fit) }
+        if (movie && play && (!muted || posterReady)) key(id, fit, muted) {
+            Video(file, wallpaper || muted, fit, widget = muted, onAspect = onAspect,
+                onCovered = { covered = it })
+        }
     }
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun Video(file: File, muted: Boolean, fit: Boolean) {
+private fun Video(file: File, muted: Boolean, fit: Boolean, widget: Boolean, onAspect: ((Float) -> Unit)?,
+                  onCovered: (Boolean) -> Unit) {
     val positions = VM.current.positions
     val ctx = LocalContext.current
     val texture = remember { TextureView(ctx).apply { alpha = 0f } }
@@ -417,10 +430,12 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
     val player = remember {
         val buffer =
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(500, 2000, 250, 500)
-                .setTargetBufferBytes(8 * 1024 * 1024)
+                .setBufferDurationsMs(500, if (widget) 1000 else 2000, 250, 500)
+                .setTargetBufferBytes((if (widget) 2 else 8) * 1024 * 1024)
                 .build()
         ExoPlayer.Builder(ctx).setLoadControl(buffer).build().apply {
+            // Multiple local loops must not compete to change the display refresh rate.
+            if (widget) setVideoChangeFrameRateStrategy(androidx.media3.common.C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
             volume = if (muted) 0f else 1f
             repeatMode = Player.REPEAT_MODE_ONE
             if (muted)
@@ -433,16 +448,20 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
             addListener(
                 object : Player.Listener {
                     override fun onRenderedFirstFrame() {
-                        texture.animate().alpha(1f).setDuration(120).start()
+                        texture.animate().alpha(1f).setDuration(120).withEndAction {
+                            if (widget && !failed) onCovered(true)
+                        }.start()
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
                         failed = true
+                        if (widget) onCovered(false)
                     }
 
                     override fun onVideoSizeChanged(videoSize: VideoSize) {
                         videoAspect = if (videoSize.height > 0)
                             videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height else 0f
+                        if (videoAspect > 0f && videoAspect.isFinite()) onAspect?.invoke(videoAspect)
                         updateTransform()
                     }
                 }
@@ -462,6 +481,7 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
         texture.addOnLayoutChangeListener(listener)
         updateTransform()
         onDispose {
+            texture.animate().cancel()
             texture.removeOnLayoutChangeListener(listener)
             if (!muted) positions[file.name] = player.currentPosition
             player.clearVideoTextureView(texture)
@@ -475,14 +495,11 @@ private fun Video(file: File, muted: Boolean, fit: Boolean) {
 // Widgets share the library. Each widget owns its selection and per-file crop.
 @Composable
 private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit: Boolean,
-                       muted: Boolean = false, widget: DeckTile? = null, tap: (() -> Unit)? = null) {
+                       muted: Boolean = false, widget: DeckTile? = null,
+                       sources: Map<String, SharedArtwork> = emptyMap(), tap: (() -> Unit)? = null) {
     val vm = VM.current
     val selection = if (widget == null) "media" else "widgetMedia.${widget.widgetId}"
     val current = Pref.current[selection]?.takeIf { it in list } ?: Pref.current["media"]
-    LaunchedEffect(selection, current, list) {
-        if (widget != null && vm.settings.value[selection] !in list)
-            vm.save(selection to (current?.takeIf { it in list } ?: list.first()))
-    }
     val savedLayout = if (widget == null) Pref.current["deckLayout"] else null
     val crops = remember(widget?.crops, savedLayout) {
         if (widget != null) org.json.JSONObject(widget.crops)
@@ -491,20 +508,7 @@ private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit:
     val active = Active.current && enabled
     key(list) {
         val count = list.size
-        val pager = rememberPagerState(if (count == 1) 0 else
-            count * 1000 + list.indexOf(current).coerceAtLeast(0)) {
-            if (count == 1) 1 else count * 2001
-        }
-        LaunchedEffect(active, current, pager) {
-            if (!active) return@LaunchedEffect
-            val chosen = list.indexOf(current).coerceAtLeast(0)
-            if (pager.settledPage % count != chosen)
-                pager.scrollToPage(pager.settledPage / count * count + chosen)
-            snapshotFlow { pager.settledPage }.drop(1).collect { page ->
-                vm.save(selection to list[page % count])
-            }
-        }
-        VerticalPager(pager, M.fillMaxSize(), userScrollEnabled = active) { i ->
+        @Composable fun Page(i: Int, playing: Boolean) {
             val id = list[i % count]
             val prefs = Pref.current
             val hash = id.drop(1).substringBefore('_')
@@ -531,16 +535,42 @@ private fun MediaPager(list: List<String>, enabled: Boolean, play: Boolean, fit:
                 },
                 onClick = { tap?.invoke() },
             )) {
-                Artwork(id, active && play && pager.settledPage == i &&
-                    !pager.isScrollInProgress, fit = fit && crop == null, muted = muted, crop = crop)
+                val shared = sources[id]
+                if (shared != null) shared.Draw(fit, crop)
+                else if (widget == null || frame != IntSize.Zero) {
+                    // In a multi-tile grid the shared owner starts playback once the
+                    // selection settles. A swipe preview should only need a poster.
+                    Artwork(id, active && play && playing && sources.isEmpty(),
+                        fit = fit && crop == null, muted = muted, crop = crop,
+                        frame = if (widget == null) IntSize.Zero else frame)
+                }
+            }
+        }
+        if (count == 1) {
+            Page(0, true)
+        } else {
+            val pager = rememberPagerState(count * 1000 + list.indexOf(current).coerceAtLeast(0)) {
+                count * 2001
+            }
+            LaunchedEffect(active, current, pager) {
+                if (!active) return@LaunchedEffect
+                val chosen = list.indexOf(current).coerceAtLeast(0)
+                if (pager.settledPage % count != chosen)
+                    pager.scrollToPage(pager.settledPage / count * count + chosen)
+                snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+                    vm.save(selection to list[page % count])
+                }
+            }
+            VerticalPager(pager, M.fillMaxSize(), userScrollEnabled = active) { i ->
+                Page(i, pager.settledPage == i && !pager.isScrollInProgress)
             }
         }
     }
 }
 
 @Composable
-internal fun MediaTile(widget: DeckTile, fit: Boolean, open: () -> Unit) {
-    val list = files(Pref.current, "media")
+internal fun MediaTile(widget: DeckTile, list: List<String>, sources: Map<String, SharedArtwork>,
+                       fit: Boolean, open: () -> Unit) {
     Box(M.fillMaxSize().clipToBounds().clickable(enabled = list.isEmpty(), onClick = open)
         .semantics { contentDescription = "Media library" }, Alignment.Center) {
         if (list.isEmpty()) {
@@ -549,7 +579,7 @@ internal fun MediaTile(widget: DeckTile, fit: Boolean, open: () -> Unit) {
                 Icon("folder", 25, Dark.red)
                 Txt("Add media", 13, Dark.text)
             }
-        } else MediaPager(list, enabled = true, play = true, fit = fit, muted = true, widget = widget, tap = open)
+        } else MediaPager(list, enabled = true, play = true, fit = fit, muted = true, widget = widget, sources = sources, tap = open)
     }
 }
 

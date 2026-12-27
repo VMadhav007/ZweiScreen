@@ -26,7 +26,9 @@ class Editor(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        # Only the bundled artwork is reusable. Layouts and private media stay uncached.
+        bundled = status == 200 and self.path.startswith(("/widget-background/", "/widget-face/"))
+        self.send_header("Cache-Control", "private, max-age=86400" if bundled else "no-store")
         self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
@@ -50,18 +52,28 @@ class Editor(BaseHTTPRequestHandler):
                 return wallpaper_events.listen(self)
             import wallpaper_sync
             return wallpaper_sync.serve_still(self, self.path[11:])
+        if self.command == "GET" and self.path.startswith("/widget-background/"):
+            name = self.path.removeprefix("/widget-background/")
+            if name not in layout.WIDGET_WALLPAPERS:
+                return self.reply(404, "Unknown background")
+            assets = Path(__file__).parent / "mobile-native/app/src/main/res/drawable-nodpi"
+            return self.reply(200, (assets / f"widget_{name}.webp").read_bytes(), "image/webp")
         if self.command == "GET" and self.path.startswith("/widget-face/"):
             name = self.path.removeprefix("/widget-face/")
             if name not in ("blocks","circuit","blue","orbit","coral","weekday","case"):
                 return self.reply(404, "Unknown face")
             assets = Path(__file__).parent / "mobile-native/app/src/main/res/drawable-nodpi"
-            image = "jewel_case.png" if name == "case" else f"calendar_{name}.png"
+            if name == "case":
+                return self.reply(200, (assets / "jewel_case.webp").read_bytes(), "image/webp")
+            image = f"calendar_{name}.png"
             return self.reply(200, (assets / image).read_bytes(), "image/png")
         if self.command == "GET" and self.path in ("/clock-world", "/clock-kubeon.otf"):
             assets = Path(__file__).parent / "mobile-native/app/src/main"
             path, mime = ((assets / "assets/world", "text/plain") if self.path == "/clock-world"
                           else (assets / "res/font/kubeon.otf", "font/otf"))
             return self.reply(200, path.read_bytes(), mime)
+        if self.command == "GET" and self.path == "/editor-icon.svg":
+            return self.reply(200, Path(__file__).with_name("editor-icon.svg").read_bytes(), "image/svg+xml")
         if self.command == "GET" and self.path in ("/", "/editor.js", "/editor.css", "/editor-geist.ttf"):
             name, mime = {"/editor-geist.ttf": ("editor-geist.ttf", "font/ttf"), "/": ("editor.html", "text/html"), "/editor.css": ("editor.css", "text/css"),
                           "/editor.js": ("editor.js", "text/javascript")}[self.path]
@@ -104,6 +116,8 @@ class Editor(BaseHTTPRequestHandler):
                 return self.reply(200, dict(layout=layout.read({**apps, **added}), defaults=layout.DEFAULT, navIcons=layout.NAV_ICONS,
                                             added=added, shortcutIcons=shortcut_icons, siteIcons=custom_apps.SITE_ICONS,
                                             clockColorOnly=True, dockActions=layout.DOCK_ACTIONS,
+                                            widgetWallpapers=layout.WIDGET_WALLPAPERS,
+                                            fixedBackgrounds=layout.FIXED_BACKGROUNDS,
                                             dockShortcuts=list(apps),
                                             faces=layout.FACES, widgets=layout.WIDGETS, groups=layout.GROUPS, shortcuts=[k for k,v in apps.items() if v or k in radio_settings]))
         except (ValueError, RecursionError) as error:

@@ -133,7 +133,7 @@ internal fun Modifier.themeFrame(p: Palette, fill: Color, folded: Boolean, index
 // Keep the native grid bounds, rotation and input handling outside the tile contents.
 @Composable
 internal fun TileContent(index: Int, label: String, icon: String, ink: Color, text: Color,
-                         iconSize: Int, labelSize: Int, selected: Boolean = false) {
+                         iconSize: Int, labelSize: Int, selected: Boolean = false, useIconInk: Boolean = false) {
     val p = C
     if (!p.modern) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -158,7 +158,7 @@ internal fun TileContent(index: Int, label: String, icon: String, ink: Color, te
         if (p.style == AppTheme.Pace) {
             Row(M.align(Alignment.Center).padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(icon,n,if (selected) p.pop else Color.White.copy(ink.alpha),badge = true)
+                Icon(icon,n,if (useIconInk) ink else if (selected) p.pop else Color.White.copy(ink.alpha),badge = true)
                 Column(M.weight(1f,fill=false)) {
                     Txt(label,font,text)
                     if (radioOn) Txt("ON", 10, p.pop, mono)

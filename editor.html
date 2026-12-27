@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZweiScreen · Page editor</title><link rel="stylesheet" href="editor.css"><script defer src="editor.js"></script></head>
+<title>ZweiScreen · Page editor</title><link rel="icon" type="image/svg+xml" href="/editor-icon.svg"><link rel="stylesheet" href="editor.css"><script defer src="editor.js"></script></head>
 <body>
 <header>
-<div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="7" fill="currentColor"/><path d="M10 8h17l-2 4-12 10h14l-3 4H6l2-4 12-10H7z" fill="white"/></svg>ZweiScreen</div>
+<div class="brand"><img src="/editor-icon.svg" alt="ZweiScreen"></div>
 <div class="toolbar">
 <strong>Layout editor</strong>
 <button id="undo" disabled data-icon="undo" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
@@ -70,11 +70,15 @@
 <div class="line"><h2>Dock button</h2><button id="dockReset" data-icon="reset" title="Restore automatic Dock" aria-label="Restore automatic Dock"></button></div>
 <div class="selection"><span id="dockGlyph"></span><div><strong id="dockName"></strong><small id="dockHelp"></small></div></div>
 <label>Button action<select id="dockAction"></select></label>
+<button id="dockBackground" class="secondary" aria-haspopup="dialog">
+<span class="bgSample"></span><span>Background</span><span id="dockBgName"></span></button>
 <label>Swap with position<select id="dockPosition"></select></label>
 <div class="line dockTools"><button id="dockAdd" class="secondary" data-icon="plus">Add button</button><button id="dockClear" class="danger" data-icon="trash">Clear</button></div>
 </section>
 <div id="inspector" hidden><div class="line"><h2>Widget settings</h2><button id="deselect" data-icon="close" aria-label="Deselect widget"></button></div>
 <strong id="action"></strong><button id="fillFrame" class="primary" hidden>Choose widget</button>
+<button id="widgetBackground" class="secondary" aria-haspopup="dialog" hidden>
+<span class="bgSample"></span><span>Background</span><span id="bgName"></span></button>
 <label id="presetRow" hidden>Monitor preset<select id="preset"></select></label>
 <label id="musicFaceRow" hidden>Music face
 <select id="musicFace"><option value="case">Jewel case</option><option value="spin">Spinning case</option><option value="cover">Album cover</option><option value="vinyl">Vinyl</option></select>
@@ -152,6 +156,11 @@
 <label for="cropZoom" class="line">Zoom <output id="cropAmount"></output></label>
 <input type="range" id="cropZoom" min="0" max="100">
 <div class="line"><button id="cropReset">Reset</button><button class="primary" id="cropApply">Apply crop</button></div>
+</dialog>
+<dialog id="backgroundPicker" aria-labelledby="backgroundTitle">
+<div class="line"><h2 id="backgroundTitle">Widget background</h2><button id="closeBackground" aria-label="Close" data-icon="close"></button></div>
+<label id="dockAllRow" hidden><input type="checkbox" id="dockAll"> Apply to all Dock buttons</label>
+<div id="backgroundChoices"></div>
 </dialog>
 <dialog id="pick" aria-labelledby="pickTitle">
 <div class="line"><h2 id="pickTitle">Add widget</h2><button id="closePick" aria-label="Close" data-icon="close"></button></div>

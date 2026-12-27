@@ -13,6 +13,7 @@ const paths = {
   Dock:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   Grid:"M3 4h11v8H3z M18 4h3v8h-3z M3 16h5v4H3z M12 16h9v4h-9z",
   Lyrics:"M3 5h9M3 10h7M3 15h5M16 17V5l5 2M16 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
+  "Playback slider":"M8 5v14l11-7z",
   "PC volume":"M3 9h4l5-5v16l-5-5H3zM15 9q3 3 0 6M18 5q7 7 0 14",
   "PC brightness":"M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
   Music:"M9 17V5l12-2v12M9 9l12-2M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
@@ -185,7 +186,7 @@ const roundCell=n=>Math.round(n*100)/100;
 const clamp=(n,min,max)=>roundCell(Math.min(max,Math.max(min,n)));
 const separated=(a,b)=>roundCell(a.x+a.w)<=b.x || roundCell(a.y+a.h)<=b.y ||
   roundCell(b.x+b.w)<=a.x || roundCell(b.y+b.h)<=a.y;
-const isSlider=action=>["PC volume","PC brightness"].includes(action);
+const isSlider=action=>["PC volume","PC brightness","Playback slider"].includes(action);
 function fits(t,ignore=-1) {
   if(isSlider(t.action) && Math.max(t.w,t.h)<2*Math.min(t.w,t.h)) return false;
   const tiles=page().tiles;
@@ -224,15 +225,16 @@ function place(data,x,y) {
     t.action=data.action;
     if(isSlider(t.action)) t.rotation=0;
     if(isSlider(t.action) && Math.max(t.w,t.h)<2*Math.min(t.w,t.h)) {
-      const shapes=[[1,3],[1,2],[3,1],[2,1]];
+      const shapes=t.action==="Playback slider" ? [[3,1],[2,1],[1,3],[1,2]] : [[1,3],[1,2],[3,1],[2,1]];
       const shape=shapes.find(([w,h])=>x===undefined && i<0 ? freeSpot({...t,w,h}) :
         fits({...t,x:x??t.x,y:y??t.y,w,h},i));
-      if(!shape) return message("PC sliders need a free rectangle at least 1 × 2 or 2 × 1.",true);
+      if(!shape) return message("Sliders need a free rectangle at least 1 × 2 or 2 × 1.",true);
       [t.w,t.h]=shape;
     }
     delete t.crops;
     delete t.musicFace;
     delete t.calendarFace;
+    delete t.widgetBackground;
     delete t.widgetId;
     if(["Media","Time","Date","Now playing","Open Music"].includes(t.action)) t.widgetId=uid();
   }
@@ -242,12 +244,12 @@ function place(data,x,y) {
   edit(()=>{selected=i<0?page().tiles.length:i;page().tiles[selected]={...t,...pos};});
 }
 function positionBox(node,t) {
-  if(framed.has(t.action)) {
+  if(hasFrame(t)) {
     // Use the grid as the size container, independent of preview scaling.
     const w=100*t.w/COLS, h=100*t.h/ROWS;
     const f=t.w===t.h ? (t.radius??0)/50 : 0;
     const side="min("+w+"cqw,"+h+"cqh)";
-    const radius=t.radius??(t.action==="Time"?0:12);
+    const radius=frameRadius(t);
     node.style.borderRadius="calc(("+side+" - .52cqw) * "+radius/100+")";
     const extent=dimension=>"calc("+dimension+" * "+(1-f)+" + "+side+" * "+f+" - .52cqw)";
     Object.assign(node.style,{left:100*(t.x+t.w/2)/COLS+"%",top:100*(t.y+t.h/2)/ROWS+"%",
@@ -545,18 +547,26 @@ function dockSelect(position) {
 function editDock(position,change) {
   const slots=dockSlots().slice();
   while(slots.length<=position) slots.push("");
-  change(slots);
+  const backgrounds=Array.from({length:slots.length},(_,i)=>page().dockBackgrounds?.[i] || "default");
+  change(slots,backgrounds);
   if(!slots.some(Boolean)) {
     render();
     return message("Keep at least one Dock button.",true);
   }
-  edit(()=>{page().dock=slots;selected=position;});
+  edit(()=>{
+    page().dock=slots;
+    const keys=slots.map((name,i)=>name && backgrounds[i] || "default");
+    if(keys.some(key=>key!=="default")) page().dockBackgrounds=keys;
+    else delete page().dockBackgrounds;
+    selected=position;
+  });
 }
 function swapDock(from,to) {
   if(from===to || to<0 || to>=256) return;
-  editDock(to,slots=>{
+  editDock(to,(slots,backgrounds)=>{
     while(slots.length<=from) slots.push("");
     [slots[from],slots[to]]=[slots[to],slots[from]];
+    [backgrounds[from],backgrounds[to]]=[backgrounds[to],backgrounds[from]];
   });
 }
 const dockObserver=new ResizeObserver(entries=>{
@@ -575,6 +585,11 @@ function renderDock(scene,scrollTop) {
     key.tabIndex=i===pos?0:-1;
     key.style.setProperty("--ink",dockInk(name,i%4,Math.floor(i/4)));
     if(name) {
+      const bg=page().dockBackgrounds?.[i];
+      if(bg && bg!=="default") {
+        paintBackground(key,bg,false);
+        key.style.setProperty("--ink",patternInk(bg));
+      }
       key.append(dockIcon(name),element("span","",name));
       draggable(key,{dock:i});
     } else key.append(icon("plus"));
@@ -604,7 +619,14 @@ function renderDock(scene,scrollTop) {
   $("dockClear").disabled=!slots[pos] || slots.filter(Boolean).length<=1;
   $("dockClear").onclick=()=>editDock(pos,list=>{list[pos]="";});
   $("dockReset").disabled=!page().dock;
-  $("dockReset").onclick=()=>edit(()=>{delete page().dock;selected=-1;});
+  $("dockReset").onclick=()=>edit(()=>{delete page().dock;delete page().dockBackgrounds;selected=-1;});
+  const bg=page().dockBackgrounds?.[pos] || "default";
+  $("dockBackground").disabled=!slots[pos];
+  $("dockBgName").textContent=backgroundOptions()[bg];
+  paintBackground($("dockBackground").firstElementChild,bg,false);
+  $("dockBackground").onclick=()=>pickBackground(bg,false,true,(key,all)=>{
+    editDock(pos,(_,keys)=>{if(all) keys.fill(key); else keys[pos]=key;});
+  });
   $("dockAdd").disabled=slots.length>=256 && !slots.includes("");
   $("dockAdd").onclick=()=>{
     const i=slots.includes("")?slots.indexOf(""):slots.length;
@@ -734,7 +756,17 @@ document.addEventListener("keydown",e=>{
 });
 const clockDefault = {face:"World map",color:"#ffc35a",brightness:100,military:false,seconds:true};
 const clockConfig = () => ({...clockDefault,...deck.clock});
-const tileInk = t => t.color==="Dock" ? dockInk(t.action,t.x,t.y) : (colors[t.color] || t.color);
+const tileInk = t => {
+  if(t.color!=="Dock") return colors[t.color] || t.color;
+  if(isSlider(t.action)) return "#c1cfeb";
+  if(patterned(t)) return patternInk(t.widgetBackground);
+  return dockInk(t.action,t.x,t.y);
+};
+function patternInk(key) {
+  return [
+    "ripple","clouds","cherries","plaid_stars","star_spiral","daisy_check","pink_cherries","citrus_berry"
+  ].includes(key) ? "#293140" : "#ffffff";
+}
 let world, clockTimer;
 function drawClock(settings=clockConfig()) {
   const canvas=$("facePreview");
@@ -1044,10 +1076,17 @@ function showRange(input) {
 for(const slider of document.querySelectorAll('input[type="range"]')) {
   slider.addEventListener("input",()=>showRange(slider));
 }
-const framed=new Set(["Media","Time","Date","Open Clock","Now playing","Open Music"]);
+const faceTiles=new Set(["Media","Time","Date","Open Clock","Now playing","Open Music"]);
+const patterned=t=>t.widgetBackground && t.widgetBackground!=="default";
+const hasFrame=t=>faceTiles.has(t.action) || (patterned(t) && !isSlider(t.action)) || t.radius!=null || t.border>0;
+function frameRadius(t) {
+  if(t.radius!=null) return t.radius;
+  if(isSlider(t.action)) return 50;
+  return t.action==="Time" || patterned(t) ? 0 : 12;
+}
 function paintFrame(b,t) {
-  if(!b || !framed.has(t.action)) return;
-  const radius=t.radius??(t.action==="Time"?0:12);
+  if(!b || !hasFrame(t)) return;
+  const radius=frameRadius(t);
   const width=t.border??0;
   const color=t.borderColor??"#ffffff";
   positionBox(b,t);
@@ -1056,15 +1095,62 @@ function paintFrame(b,t) {
 }
 $("musicFace").onchange=e=>edit(()=>{ tile().musicFace=e.target.value; });
 $("calendarFace").onchange=e=>edit(()=>{ tile().calendarFace=e.target.value; });
+function backgroundOptions() {
+  return {default:"Default",gingham:"Gingham",...config.widgetWallpapers};
+}
+function paintBackground(node,key,slider) {
+  const photo=Object.hasOwn(config.widgetWallpapers,key);
+  node.classList.toggle("woven",key==="gingham" || (slider && key==="default"));
+  node.classList.toggle("wallpaper",photo);
+  node.style.setProperty("--wallpaper",photo?'url("/widget-background/'+key+'")':"none");
+}
+$("closeBackground").onclick=()=>$("backgroundPicker").close();
+$("widgetBackground").onclick=()=>{
+  const t=tile();
+  pickBackground(t.widgetBackground || "default",isSlider(t.action),false,key=>edit(()=>{
+    if(key==="default") delete t.widgetBackground;
+    else t.widgetBackground=key;
+  }));
+};
+function pickBackground(current,slider,dock,apply) {
+  const choices=$("backgroundChoices");
+  $("backgroundTitle").textContent=dock?"Dock background":"Widget background";
+  $("dockAllRow").hidden=!dock;
+  $("dockAll").checked=false;
+  choices.replaceChildren();
+  for(const [key,name] of Object.entries(backgroundOptions())) {
+    const active=key===current;
+    const option=button(choices,name,()=>{
+      $("backgroundPicker").close();
+      const all=dock && $("dockAll").checked;
+      if(!active || all) apply(key,all);
+    });
+    option.setAttribute("aria-pressed",String(active));
+    const sample=element("span","bgSample");
+    paintBackground(sample,key,slider);
+    if(active) sample.append(icon("check"));
+    option.prepend(sample);
+  }
+  $("backgroundPicker").showModal();
+  const selectedOption=choices.querySelector('[aria-pressed="true"]');
+  selectedOption.focus({preventScroll:true});
+  selectedOption.scrollIntoView({block:"nearest"});
+}
 function frameControls(t) {
+  $("widgetBackground").hidden=config.fixedBackgrounds.includes(t.action);
+  if(!$("widgetBackground").hidden) {
+    const key=t.widgetBackground || "default";
+    $("bgName").textContent=backgroundOptions()[key];
+    paintBackground($("widgetBackground").firstElementChild,key,isSlider(t.action));
+  }
   $("calendarFaceRow").hidden=!["Date","Time"].includes(t.action);
   $("calendarFace").value=t.calendarFace||"classic";
   $("musicFaceRow").hidden=!["Now playing","Open Music"].includes(t.action);
   $("musicFace").value=t.musicFace||"case";
   $("faceHelp").hidden=$("calendarFaceRow").hidden && $("musicFaceRow").hidden;
-  $("frameControls").hidden=!framed.has(t.action);
+  $("frameControls").hidden=!t.action;
   if($("frameControls").hidden) return;
-  $("radius").value=2*(t.radius??(t.action==="Time"?0:12));
+  $("radius").value=2*(frameRadius(t));
   $("border").value=Math.round((t.border??0)*100/12);
   $("borderColor").value=$("borderHex").value=t.borderColor??"#ffffff";
   frameReadout();
@@ -1078,7 +1164,7 @@ function frameReadout() {
 function previewFrame(changes) {
   frameReadout();
   const b=document.querySelector(".tile.selected");
-  if(b) paintFrame(b,{...tile(),...changes});
+  if(b) paintFrame(b,{...tile(),radius:+$("radius").value/2,...changes});
 }
 function commitFrame(changes) {
   recordEdit();
@@ -1216,7 +1302,7 @@ function render() {
       b.setAttribute("aria-pressed",String(selected===i));
       positionBox(b,t);
       b.frameData=t;
-      if(framed.has(t.action)) paintFrame(b,t);
+      if(hasFrame(t)) paintFrame(b,t);
       enableGeometry(b,t,i);
       if(!t.action) {
         b.classList.add("placeholder");
@@ -1239,8 +1325,19 @@ function render() {
       else val.append(dockIcon(t.action));
 
       b.prepend(val);
+      if(!config.fixedBackgrounds.includes(t.action)) {
+        const key=t.widgetBackground || "default";
+        paintBackground(b,key,isSlider(t.action));
+        if(!isSlider(t.action) && key!=="default") {
+          b.classList.add("controlTile");
+        }
+      }
       if(isSlider(t.action)) {
         b.classList.add("pcSlider");
+        if(t.action==="Playback slider") {
+          b.classList.add("playbackSlider");
+          b.append(element("span","elapsedTime","01:03"),element("span","totalTime","03:30"));
+        }
         b.classList.toggle("horizontal",t.w>t.h);
         b.title=t.action+" · Drag on the phone to adjust. Keep the long side at least twice the short side.";
       }
@@ -1784,6 +1881,36 @@ function stagedItem(data) {
   return data.items.find(item=>item.id===data.active.media?.id) ||
     data.items.find(item=>item.targets.media) || null;
 }
+// The PC preview shows the same staged file in every media tile. Decode a
+// single still for MP4 previews and release the video even on repeated edits.
+let moviePoster;
+function previewFrameFor(id) {
+  if(moviePoster?.id===id) return moviePoster.frame;
+  moviePoster?.cancel();
+  const video=document.createElement("video");
+  let finish;
+  const frame=new Promise(resolve=>{finish=resolve;});
+  function done(canvas) {
+    video.onloadeddata=video.onerror=null;
+    video.removeAttribute("src");
+    video.load();
+    finish(canvas);
+  }
+  moviePoster={id,frame,cancel:()=>done(null)};
+  video.onloadeddata=()=>{
+    const canvas=document.createElement("canvas");
+    const scale=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
+    canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+    canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+    canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
+    done(canvas);
+  };
+  video.onerror=()=>done(null);
+  video.muted=true;
+  video.preload="auto";
+  video.src="/preview/"+id+"#t=0.01";
+  return frame;
+}
 async function previewMedia(button) {
   if(stagedMedia===undefined) {
     mediaRequest ??= request(undefined,false,"/art").then(stagedItem).catch(()=>null);
@@ -1794,17 +1921,31 @@ async function previewMedia(button) {
   button.querySelector(".mediaPreview")?.remove();
   if(!stagedMedia) return;
   const video=stagedMedia.mime==="video/mp4";
-  const preview=element(video?"video":"img","mediaPreview");
-  if(video) { preview.muted=true; preview.preload="metadata"; preview.playsInline=true; }
-  else preview.alt="";
-  preview.onerror=()=>preview.remove();
-  preview.src="/preview/"+stagedMedia.id+(video?"#t=0.01":"");
-  const crop=button.frameData.crops?.[stagedMedia.id];
+  const id=stagedMedia.id;
+  const preview=element(video?"canvas":"img","mediaPreview");
+  if(video) {
+    const poster=await previewFrameFor(id);
+    if(!poster || !button.isConnected || id!==stagedMedia?.id) return;
+    const scale=Math.min(1,Math.max(button.clientWidth/poster.width,button.clientHeight/poster.height)*
+      (window.devicePixelRatio || 1)*(button.frameData.crops?.[id]?.zoom || 1));
+    preview.width=Math.max(1,Math.round(poster.width*scale));
+    preview.height=Math.max(1,Math.round(poster.height*scale));
+    preview.getContext("2d").drawImage(poster,0,0,preview.width,preview.height);
+  } else {
+    preview.alt="";
+    preview.onerror=()=>preview.remove();
+    preview.src="/preview/"+id;
+  }
+  const crop=button.frameData.crops?.[id];
   if(crop && !crop.reset) applyCrop(preview,crop);
   button.querySelector(".tileContent").prepend(preview);
 }
 function showCollection(data) {
   stagedMedia=stagedItem(data);
+  if(moviePoster && moviePoster.id!==stagedMedia?.id) {
+    moviePoster.cancel();
+    moviePoster=null;
+  }
   document.querySelectorAll(".mediaTile").forEach(previewMedia);
   releasePreviews();
   const label = kind => {
@@ -1895,12 +2036,19 @@ function applyCrop(view,crop) {
     transform:"scale("+crop.zoom+")"});
 }
 
-function openCrop(node) {
+async function openCrop(node) {
   const source=node?.querySelector(".mediaPreview");
   if(!source || !stagedMedia) return toast("Add a file to the PC media library or hold the media on your phone.",true);
   const id=stagedMedia.id, dialog=$("cropDialog"), frame=$("cropFrame");
   const ratio=source.clientWidth/source.clientHeight;
   const view=source.cloneNode();
+  if(view.tagName==="CANVAS") {
+    const poster=await previewFrameFor(id);
+    if(!poster || id!==stagedMedia?.id) return;
+    view.width=poster.width;
+    view.height=poster.height;
+    view.getContext("2d").drawImage(poster,0,0);
+  }
   view.removeAttribute("style");
   frame.style.aspectRatio=String(ratio);
   frame.style.width="min(100%, "+ratio*46+"dvh)";
@@ -1918,7 +2066,7 @@ function openCrop(node) {
     if(!draft && node.classList.contains("fitMedia")) view.style.objectFit="contain";
   }
   function adjust(dx,dy,zoom) {
-    const aspect=(view.naturalWidth||view.videoWidth)/(view.naturalHeight||view.videoHeight);
+    const aspect=(view.naturalWidth||view.width)/(view.naturalHeight||view.height);
     if(!Number.isFinite(aspect) || !aspect) return;
     const w=frame.clientWidth,h=frame.clientHeight,prev=draft??center;
     function position(value,delta,base,size) {

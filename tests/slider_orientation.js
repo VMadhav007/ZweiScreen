@@ -10,7 +10,7 @@ const context = vm.createContext({
   edit: fn => { edits++; fn(); }, message: () => warnings++
 });
 vm.runInContext(source.slice(source.indexOf("const COLS="),source.indexOf("function positionBox")),context);
-for (const action of ["PC volume","PC brightness"]) {
+for (const action of ["PC volume","PC brightness","Playback slider"]) {
   tiles.length = 0;
   tiles.push({action,x:7,y:0,w:1,h:3,rotation:90,color:"Blue"});
   const t = tiles[0];
@@ -26,5 +26,5 @@ for (const action of ["PC volume","PC brightness"]) {
   context.orientSlider(true);
   assert.equal(t.w,1);
 }
-assert.equal(edits,4);
-assert.equal(warnings,2);
+assert.equal(edits,6);
+assert.equal(warnings,3);

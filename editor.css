@@ -71,9 +71,8 @@ output{font-variant-numeric:tabular-nums;color:var(--accent)}
 
 /* Application bar and navigation. */
 header{background:var(--panel);border-bottom:1px solid var(--edge);height:var(--header);position:sticky;top:0;z-index:5;gap:0}
-.brand{width:var(--left);padding-left:var(--xl);gap:10px;font-size:20px;font-weight:bold;letter-spacing:-.8px}
-.brand svg path{fill:var(--accentText)}
-.brand svg{color:var(--brand);width:32px;height:32px;stroke:none}
+.brand{width:var(--left);padding-left:var(--xl)}
+.brand img{width:auto;height:48px}
 .toolbar{flex:1;padding:0 var(--xl) 0 0;gap:var(--xs)}
 .toolbar>strong{font-size:15px;letter-spacing:-.3px;border-left:1px solid var(--edge);padding:2px 22px;margin-right:4px}
 .toolbar button svg{width:17px;height:17px}
@@ -439,18 +438,49 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1
   #canvas [data-face="vinyl"] .disc {top:0;left:-48cqmin}
   .trackInfo {top:auto;left:54cqmin;right:16cqmin}
 }
-#canvas .tile.pcSlider{border-radius:100vmax;background:#445064c0;overflow:hidden;border-color:#ffffff33}
-#canvas .tile.pcSlider:before{content:"";position:absolute;inset:0;pointer-events:none;
+#widgetBackground,#dockBackground{width:100%;padding:4px 9px;justify-content:flex-start}
+#bgName,#dockBgName{margin-left:auto;font-size:12px;color:var(--muted)}
+#backgroundPicker{width:min(570px,94vw);padding:16px;max-height:74dvh}
+#dockAllRow{display:flex;align-items:center;gap:6px;margin:8px 0}
+#dockAll{width:auto;height:auto}
+#backgroundChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(94px,100%),1fr));gap:6px;
+  margin-top:10px;max-height:min(48dvh,340px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:3px}
+#backgroundChoices button{flex-direction:column;padding:4px;gap:4px;font-size:12px;line-height:1.25;white-space:normal}
+#backgroundChoices button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--selected)}
+.bgSample{position:relative;width:28px;height:28px;border-radius:6px;overflow:hidden;flex:none;background:#14141b;container-type:size}
+#backgroundChoices .bgSample{width:100%;height:clamp(26px,5vh,42px);border-radius:5px}
+.bgSample svg{position:absolute;right:5px;top:5px;background:#191b29;color:white;border-radius:50%;padding:3px;width:21px;height:21px}
+#canvas .tile.pcSlider{border-radius:100vmax;overflow:hidden;border-color:#ffffff33}
+#canvas .dock .appKey.wallpaper,#canvas .tile.wallpaper,.bgSample.wallpaper{background:var(--wallpaper) center/cover}
+#canvas .tile.pcSlider.wallpaper:before{content:"";position:absolute;inset:0;background:#11192733;pointer-events:none}
+#canvas .dock .appKey.woven{background:repeating-linear-gradient(90deg,#e8e4dd33 0 8px,transparent 8px 16px),repeating-linear-gradient(0deg,#e8e4dd33 0 8px,transparent 8px 16px),#445064}
+#canvas .dock .appKey:is(.woven,.wallpaper){color:var(--ink)}
+#canvas .tile.woven,.bgSample.woven{background:#445064c0}
+#canvas .tile.woven:before,.bgSample.woven:before{content:"";position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(90deg,#e8e4dd33 0 8.333cqmin,transparent 8.333cqmin 16.667cqmin),
              repeating-linear-gradient(0deg,#e8e4dd33 0 8.333cqmin,transparent 8.333cqmin 16.667cqmin)}
-#canvas .tile.pcSlider.selected{border-color:var(--accent)}
+#canvas .tile:is(.pcSlider,.controlTile).selected{border-color:var(--accent)}
+#canvas .controlTile .tileContent{gap:min(4cqmin,6px);padding:5cqmin}
+#canvas .controlTile b{font-size:clamp(9px,24cqmin,30px)}
+#canvas .controlTile .tileContent b svg{width:clamp(10px,36cqmin,38px);height:clamp(10px,36cqmin,38px)}
+#canvas .controlTile .tileLabel{color:var(--ink);font-size:clamp(8px,15cqmin,15px)}
+@container (aspect-ratio > 1.6) {
+  #canvas .controlTile .tileContent:not(.sideways){flex-direction:row}
+}
 #canvas .pcSlider .tileLabel{display:none}
 #canvas .pcSlider .tileContent{justify-content:flex-end;padding:14cqmin;box-sizing:border-box}
-#canvas .pcSlider .tileContent:before{content:"";position:absolute;inset:21cqmin 26cqmin 76cqmin;border-radius:100vmax;background:linear-gradient(#ffffff38 40%,#c1cfeb 40%)}
+#canvas .pcSlider .tileContent:before{content:"";position:absolute;inset:21cqmin 26cqmin 76cqmin;border-radius:100vmax;background:linear-gradient(#ffffff38 40%,var(--ink) 40%)}
 #canvas .pcSlider b{display:grid;place-items:center;background:#293140;border-radius:50%;width:72cqmin;height:72cqmin}
 #canvas .pcSlider .tileContent b svg{width:38cqmin;height:38cqmin;color:white}
 #canvas .pcSlider.horizontal .tileContent{flex-direction:row;justify-content:flex-start}
-#canvas .pcSlider.horizontal .tileContent:before{inset:26cqmin 21cqmin 26cqmin 76cqmin;background:linear-gradient(to right,#c1cfeb 60%,#ffffff38 60%)}
+#canvas .pcSlider.horizontal .tileContent:before{inset:26cqmin 21cqmin 26cqmin 76cqmin;background:linear-gradient(to right,var(--ink) 60%,#ffffff38 60%)}
+#canvas .playbackSlider .tileContent:before{inset:42cqmin 39cqmin 119cqmin;background:linear-gradient(#293140ad 70%,var(--ink) 70%)}
+#canvas .playbackSlider.horizontal .tileContent:before{inset:27cqmin 27cqmin 51cqmin 104cqmin;background:linear-gradient(to right,var(--ink) 30%,#293140ad 30%)}
+#canvas .playbackSlider :is(.elapsedTime,.totalTime){position:absolute;font:14cqmin/1.1 monospace;color:white;background:#293140;border-radius:1em;padding:1cqmin 3cqmin}
+#canvas .playbackSlider .elapsedTime{bottom:91cqmin}
+#canvas .playbackSlider .totalTime{top:14cqmin}
+#canvas .playbackSlider.horizontal .elapsedTime{left:91cqmin;bottom:14cqmin}
+#canvas .playbackSlider.horizontal .totalTime{right:14cqmin;bottom:14cqmin;top:auto}
 #canvas .dock .appKey[aria-pressed=true]:not(.empty){background-color:#211d32}
 #canvas .dock .appKey:hover:not([aria-pressed=true]){background-color:#1e1f21}
 #device button:focus-visible,#canvas .tile:focus-visible{outline:2px solid white;outline-offset:-3px}
@@ -505,9 +535,8 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1
 }
 @media(max-width:760px){
   :root{--header:58px;--gutter:18px}
-  .brand{width:auto;font-size:17px;padding-left:14px}
-  .brand svg path{fill:var(--accentText)}
-.brand svg{width:28px;height:28px}
+  .brand{width:auto;padding-left:14px}
+  .brand img{height:36px}
   .toolbar{padding-inline:10px;gap:2px}
   .toolbar .divider{display:none}
   .toolbar button{padding-inline:9px}
@@ -538,7 +567,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1
 @media(max-width:620px){
   .properties{grid-template-columns:minmax(0,1fr);gap:20px}
   .properties :is(#dockSettings,#clockSettings):not([hidden])~#pageSettings{border-top:1px solid var(--edge);padding-top:20px}
-  .brand{font-size:0;gap:0}
+  .brand img{height:28px}
   #hint:has(.editWidget) span{display:none}
   #hint .editWidget{padding-inline:0}
   #paging button{width:38px;height:38px}

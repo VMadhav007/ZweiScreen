@@ -36,6 +36,34 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             layout.validate({"version": 1, "pages": []}, {})
 
+    def test_widget_backgrounds(self):
+        data = example()
+        tile = data["pages"][0]["tiles"][0]
+        tile.update(w=2, h=1)
+        for name in ("default", "gingham", *layout.WIDGET_WALLPAPERS):
+            for action in ("CPU", "PC brightness", "PC volume", "Playback slider", "Bluetooth", "Wi-Fi"):
+                tile.update(action=action, widgetBackground=name)
+                layout.validate(data, {"Bluetooth": True, "Wi-Fi": True})
+        for action in layout.FIXED_BACKGROUNDS:
+            tile.update(action=action)
+            with self.assertRaises(ValueError):
+                layout.validate(data, {})
+        for invalid in ("../file", "unknown", 0, None, {}):
+            tile.update(action="CPU", widgetBackground=invalid)
+            with self.assertRaises(ValueError):
+                layout.validate(data, {})
+
+    def test_retired_wallpaper_preserves_widget(self):
+        data = example()
+        tile = data["pages"][0]["tiles"][0]
+        tile.update(action="Playback slider", w=3, h=1, widgetBackground="navy_stars")
+        layout.validate(data, {})
+        self.assertNotIn("widgetBackground", tile)
+        self.assertEqual("Playback slider", tile["action"])
+        tile["w"] = 1
+        with self.assertRaises(ValueError):
+            layout.validate(data, {})
+
     def test_wallpaper_brightness(self):
         for level in [0, 42, 100]:
             layout.validate(dict(example(), wallpaperBrightness=level), {})
@@ -83,6 +111,16 @@ class LayoutTests(unittest.TestCase):
             item["action"] = action
             with self.assertRaises(ValueError):
                 layout.validate(data, {})
+
+    def test_dock_backgrounds_match_slots(self):
+        data = example()
+        dock = data["pages"][1]
+        dock.update(dock=["Browser", "", "Browser"], dockBackgrounds=["flight", "default", "gingham"])
+        layout.validate(data, {"Browser": True})
+        for invalid in (["flight"], ["default", "default", "../file"], [None]*3, "abc"):
+            dock["dockBackgrounds"] = invalid
+            with self.assertRaises(ValueError):
+                layout.validate(data, {"Browser": True})
 
     def test_custom_dock_only_accepts_known_actions(self):
         data = example()
@@ -152,6 +190,15 @@ class LayoutTests(unittest.TestCase):
                     self.assertEqual(call(editor, headers, {})[0], 400)
                     self.assertEqual(call(bridge, headers)[0], 403)
                     self.assertEqual(call(bridge, {"X-PhoneDeck":"app"}), (200, data))
+                    data["pages"][0]["tiles"][0].update(action="CPU", widgetBackground="ripple")
+                    for name in layout.WIDGET_WALLPAPERS:
+                        conn = http.client.HTTPConnection("127.0.0.1", editor.server_port, timeout=3)
+                        conn.request("GET", "/widget-background/" + name)
+                        response = conn.getresponse()
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(response.read()[8:12], b"WEBP")
+                        conn.close()
+                    self.assertEqual(call(editor, headers, path="/widget-background/../editor.py")[0], 404)
                     data["pages"][1]["dock"] = ["Open Clock", "", "Next"]
                     data["clock"] = {"color": "#1ab4ef"}
                     self.assertEqual(call(editor, headers, data)[0], 200)

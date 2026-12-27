@@ -38,7 +38,7 @@ RGB = re.compile(r"#[0-9a-fA-F]{6}")
 PRESETS = ["Standard", "FPS1", "FPS2", "Racing", "RTS", "Game 1", "Game 2", "Custom FPS2"]
 GROUPS = {
     "PC controls": ["PC volume", "PC brightness"],
-    "Music": ["Open Music", "Lyrics", "Now playing", "Previous", "Play / Pause", "Next"],
+    "Music": ["Open Music", "Playback slider", "Lyrics", "Now playing", "Previous", "Play / Pause", "Next"],
     "Clock": ["Open Clock", "Time", "Date"],
     "Timers": ["Stopwatch", "Alarm", "Pomodoro"],
     "Media": ["Media", "Media library", "Open Media"],
@@ -48,6 +48,21 @@ GROUPS = {
 DOCK_ACTIONS = ["Previous", "Play / Pause", "Next", "Open Music", "Open Clock",
                 "Stopwatch", "Alarm", "Pomodoro", "Open Media", "Media library", "Open Monitor"]
 WIDGETS = [action for group in GROUPS.values() for action in group]
+FIXED_BACKGROUNDS = ["", *GROUPS["Clock"], *GROUPS["Media"], "Now playing", "Open Music"]
+WIDGET_WALLPAPERS = {
+    "gingham_stars": "Stitched stars", "haze": "Haze glow", "starlight": "Starlight",
+    "blue_flame": "Pixel flames", "ripple": "Ripple", "clouds": "Cloud hearts",
+    "cherries": "Cherries",
+    "plaid_stars": "Plaid stars",
+    "star_spiral": "Star spiral",
+    "flight": "Flight",
+    "daisy_check": "Daisy checks",
+    "pink_cherries": "Pink cherries",
+    "citrus_berry": "Lemon & berry",
+    "argyle_stars": "Argyle stars",
+}
+# Older layouts can still reference retired collage backgrounds.
+RETIRED_BACKGROUNDS = frozenset("""frost ocean_silk navy_stars navy_check cherry_bows lemon_berry citrus blueberries rose_check cherry_stripe strawberry_ribbon lemon_stripe rose_garden""".split())
 DEFAULT = {"version": 1, "pages": [
     {"type": name, "name": name, "visible": True, "tiles": []} for name in NATIVE
 ]}
@@ -109,6 +124,12 @@ def validate(data, shortcuts):
             require(page.get("type") == "Dock" and type(slots) is list and 1 <= len(slots) <= 256)
             allowed = set(shortcuts).union(DOCK_ACTIONS, {""})
             require(all(type(slot) is str and slot in allowed for slot in slots) and any(slots))
+        if "dockBackgrounds" in page:
+            fields.add("dockBackgrounds")
+            backgrounds = page["dockBackgrounds"]
+            require("dock" in page and type(backgrounds) is list and len(backgrounds) == len(page["dock"]))
+            require(all(type(key) is str and (key in ("default", "gingham") or key in WIDGET_WALLPAPERS)
+                        for key in backgrounds))
         require(set(page) == fields)
         kind, name, tiles = page["type"], page["name"], page["tiles"]
         require(type(name) is str and name.strip() and name.isprintable() and len(name) <= 12)
@@ -119,7 +140,12 @@ def validate(data, shortcuts):
             native.add(kind)
         occupied = []
         for tile in tiles:
-            require(type(tile) is dict and set(tile) - {"rotation", "widgetId", "crops", "radius", "border", "borderColor", "musicFace", "calendarFace"} == {"x", "y", "w", "h", "action", "label", "color"})
+            require(type(tile) is dict and set(tile) - {"rotation", "widgetId", "crops", "radius", "border", "borderColor", "musicFace", "calendarFace", "widgetBackground"} == {"x", "y", "w", "h", "action", "label", "color"})
+            if isinstance(tile.get("widgetBackground"), str) and tile["widgetBackground"] in RETIRED_BACKGROUNDS:
+                del tile["widgetBackground"]
+            if "widgetBackground" in tile:
+                require(tile["action"] not in FIXED_BACKGROUNDS and
+                        tile["widgetBackground"] in ("default", "gingham", *WIDGET_WALLPAPERS))
             if "musicFace" in tile:
                 require(tile["action"] in ("Open Music", "Now playing") and
                         tile["musicFace"] in ("case", "spin", "cover", "vinyl"))
@@ -148,7 +174,7 @@ def validate(data, shortcuts):
             require(all(type(tile[k]) in (int, float) and 0 <= tile[k] <= 8
                         and round(tile[k], 2) == tile[k] for k in "xywh"))
             x, y, w, h = (round(tile[k] * 100) for k in "xywh")
-            if tile["action"] in GROUPS["PC controls"]:
+            if tile["action"] in GROUPS["PC controls"] or tile["action"] == "Playback slider":
                 require(max(w, h) >= 2 * min(w, h))
             require(w >= 50 and h >= 50 and x+w <= 800 and y+h <= 400)
             require(all(x+w <= left or y+h <= top or x >= right or y >= bottom

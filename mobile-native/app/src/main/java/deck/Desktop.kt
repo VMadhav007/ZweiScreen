@@ -74,7 +74,8 @@ fun Texture(id: Int = R.drawable.dots, ink: Color = Dark.raised) {
 }
 
 @Composable
-fun Dock(slots: List<String>?, reading: Reading, open: (String) -> Unit) {
+fun Dock(slots: List<String>?, backgrounds: List<String>, reading: Reading, open: (String) -> Unit) {
+    val images = backgroundImages(backgrounds)
     val vm = VM.current
     val b = Link.current
     val desktop = remember(reading.data) { reading.data.rows("shortcuts").associateBy { it.s("label") } }
@@ -165,8 +166,11 @@ fun Dock(slots: List<String>?, reading: Reading, open: (String) -> Unit) {
                             val options = item.s("picker") != "" || item.optBoolean("settingsAvailable")
                             val i = rowIndex * cols + column
                             val radioOn = on && C.radioTile(name)
+                            val background = backgrounds.getOrNull(i) ?: "default"
+                            val patterned = background != "default"
                             val ink =
-                                if (radioOn) C.pop else if (C.modern) C.tileInk(on) else if (C.cut) {
+                                if (patterned) { if (on) Dark.red else controlColor(background) }
+                                else if (radioOn) C.pop else if (C.modern) C.tileInk(on) else if (C.cut) {
                                     if (name == "Spotify") Color(0xff008f48) else C.text
                                 } else when (name) {
                                     "Spotify" -> Color(0xff1ed760)
@@ -187,8 +191,9 @@ fun Dock(slots: List<String>?, reading: Reading, open: (String) -> Unit) {
                                     .frame(
                                         if (radioOn) radioFill else if (C.styled) C.tile(i, on)
                                         else if (on) C.red else Color.Black,
-                                        C.line, folded = true, index = i,
+                                        C.line, clipContent = patterned, folded = true, index = i,
                                     )
+                                    .then(if (patterned) M.clipToBounds().controlPattern(images[background], false) else M)
                                     .combinedClickable(
                                         enabled = !vm.busy,
                                         onLongClick =
@@ -221,8 +226,9 @@ fun Dock(slots: List<String>?, reading: Reading, open: (String) -> Unit) {
                                     },
                                 Alignment.Center,
                             ) {
-                                Texture(ink = if (on) C.bg.copy(.25f) else Dark.raised)
+                                if (!patterned) Texture(ink = if (on) C.bg.copy(.25f) else Dark.raised)
                                 val labelInk = when {
+                                    patterned -> ink
                                     radioOn -> Color.White
                                     C.modern -> C.tileInk(on)
                                     on && !C.cut -> C.bg
@@ -246,10 +252,10 @@ fun Dock(slots: List<String>?, reading: Reading, open: (String) -> Unit) {
                                             if (item.optBoolean("website")) "globe" else shortcuts[name] ?: "grid"
                                         }
                                     },
-                                    if (available || options) ink else if (C.modern) ink.copy(.48f) else hardware.edge,
+                                    if (available || options) ink else if (C.modern || patterned) ink.copy(.48f) else hardware.edge,
                                     labelInk.copy(alpha = if (available || options) 1f else .48f),
                                     (h.value - 36).toInt().coerceIn(14, 38),
-                                    if (C.cut && h >= 60.dp) 19 else 14, on,
+                                    if (C.cut && h >= 60.dp) 19 else 14, on, useIconInk = patterned,
                                 )
                             }
                         }

@@ -198,7 +198,7 @@ private fun DeckPager(active: Boolean, pages: List<DeckPage>) {
                         }
                     }
                     when (index) {
-                        0 -> Dock(page.dock, dockData, ::open)
+                        0 -> Dock(page.dock, page.dockBackgrounds, dockData, ::open)
                         1 -> Music(expanded, ::expand)
                         2 -> {
                             val action = if (position == destination) shortcut else ""

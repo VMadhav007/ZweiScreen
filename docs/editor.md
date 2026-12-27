@@ -15,6 +15,8 @@ The editor listens only on PC loopback port 8766. Only the bridge port 8765 is f
 
 Select **Dock** and click a button. Choose a **Button action** from desktop shortcuts, playback controls or ZweiScreen pages and tools. Drag one button onto another to swap them, or use **Swap with position** to reach a different row. Scroll inside the Dock preview with a mouse wheel, trackpad or touch gesture. **Next** and **Previous** move three rows at a time. On a keyboard, focus a button and use Shift with an arrow key to swap it with a neighbor.
 
+Choose **Background** to set a wallpaper for the selected button. Check **Apply to all Dock buttons** before choosing a design to update every occupied slot. Choosing a background saves the current button order. Backgrounds move with their buttons when swapped. Choose **Default** to remove a wallpaper.
+
 **Clear** leaves a gap. **Add button** selects a free position. Choose an action, save the layout and tap **Refresh** on the phone. The reset arrow beside **Dock button** returns to automatic ordering. These changes only affect the Dock page.
 
 ### Clock settings
@@ -33,8 +35,11 @@ Date and Time offer the original face plus Blue blocks, Circuit calendar, Blue c
 
 ### Custom widgets
 
-Install the matching Android app and bridge. New tiles use the textured Dock theme. Select a tile and click the **Accent** color well or type a hex value such as #47cafe. The reset arrow restores Dock colors.
+Select a widget and choose **Background** for the original style, the volume and brightness controls’ gingham design, or one of 14 wallpapers. Clock, media and album widgets keep their own artwork. Use **Accent color** for text and icons on a pattern. In **Widget frame**, set **Roundness** to zero for square corners or increase it for rounded corners. Adjust border width and color independently.
 
+Tap **Wi-Fi** or **Bluetooth** to toggle it on the PC. An active button changes color. Hold it to find networks or devices, or open desktop settings when scanning is unavailable.
+
+- **Music → Playback slider** shows elapsed and total time. Tap the round button to play or pause. Drag along the bar to preview a time and release to seek. Seeking requires a player that reports a duration and supports seeking. Both orientations and widget backgrounds are available.
 - **PC controls** offers **PC volume** for the default audio output and **PC brightness** for the built-in display. Select the checked pill and choose **Widget orientation → Vertical** or **Horizontal**. The editor swaps the frame dimensions and finds the nearest available position. If the slider cannot fit, shorten it or make room first. Keep the long side at least twice the short side. Slide and release to apply. Tap the speaker to mute or restore, or tap the sun to dim or restore. A dash means the PC has no available control. Brightness uses Linux systemd-logind or Windows WMI. External displays keep their separate Monitor controls.
 - **Music → Lyrics** opens fullscreen lyrics from the grid. Press Back to return to the grid.
 - **Music** tiles show album art when the desktop player supplies it. Choose **Music face** on each **Now playing** or **Open Music** widget. Choose Jewel case, Spinning case, Album cover or Vinyl, then click **Refresh phone**. The preview uses sample artwork. The phone displays the current track. **Widget frame** applies to all three faces. Maximum roundness makes a square circular and a rectangle pill-shaped. Tap either album tile to play or pause. Swipe left for the next track or right for the previous one. Press and hold **Open Music** for the full player.
