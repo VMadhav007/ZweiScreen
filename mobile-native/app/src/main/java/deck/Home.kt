@@ -58,6 +58,12 @@ fun Home(active: Boolean) {
                     DeckPager(active && crop == null, pages)
                 }
                 if (crop != null) CropEditor(crop) { editor.value = null }
+                if (vm.refreshMessage.isNotBlank()) {
+                    Txt(vm.refreshMessage, 13, C.text, body,
+                        M.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
+                            .frame(C.panel, C.line).padding(horizontal = 14.dp, vertical = 8.dp),
+                        lines = 2)
+                }
             }
         }
     }

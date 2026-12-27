@@ -43,7 +43,18 @@ private fun cutPalette(background: Color) = Light.copy(
 )
 
 private val purple = cutPalette(Color(0xffac6bff))
-private val orange = cutPalette(Color(0xffff5236))
+private val orange = Dark.copy(
+    style = AppTheme.Orange,
+    cut = true,
+    bg = Color(0xff100f0e),
+    panel = Color(0xff242220),
+    raised = Color(0xff35312e),
+    line = Color(0xff49413c),
+    edge = Color(0xff988a80),
+    text = Color(0xfffff5ed),
+    muted = Color(0xffc5b9b1),
+    red = Color(0xffff7951),
+)
 val highlight = Color(0xfffff579)
 val mint = Color(0xffbafad9)
 
@@ -73,7 +84,7 @@ val AppTheme.palette: Palette
 val hardware: Palette
     @Composable get() = if (C.styled) C else Dark
 
-fun Modifier.cutCard(fill: Color, accent: Color, folded: Boolean): Modifier =
+fun Modifier.cutCard(fill: Color, palette: Palette, folded: Boolean): Modifier =
     clip(RoundedCornerShape(10.dp)).background(fill).drawWithCache {
         val w = size.width
         val fold = minOf(w * .24f, size.height * .39f, 36.dp.toPx())
@@ -83,7 +94,9 @@ fun Modifier.cutCard(fill: Color, accent: Color, folded: Boolean): Modifier =
             lineTo(w, fold * .76f)
             close()
         }
-        val tint = lerp(Color.White, accent, .45f)
+        val darkOrange = palette.style == AppTheme.Orange
+        val accent = if (darkOrange) palette.red else palette.bg
+        val tint = lerp(if (darkOrange) palette.panel else Color.White, accent, .45f)
         onDrawBehind {
             if (folded) {
                 drawPath(corner, tint)
@@ -114,7 +127,7 @@ fun Themes(close: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(M.size(24.dp).background(palette.bg, CircleShape), Alignment.Center) {
+                            Box(M.size(24.dp).background(if (choice == AppTheme.Orange) palette.red else palette.bg, CircleShape), Alignment.Center) {
                                 if (choice == AppTheme.Block) androidx.compose.foundation.Image(
                                     androidx.compose.ui.res.painterResource(R.drawable.block_hazeglow), null,
                                     M.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)

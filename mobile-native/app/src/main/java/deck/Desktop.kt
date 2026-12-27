@@ -170,6 +170,7 @@ fun Dock(slots: List<String>?, backgrounds: List<String>, reading: Reading, open
                             val patterned = background != "default"
                             val ink =
                                 if (patterned) { if (on) Dark.red else controlColor(background) }
+                                else if (on && C.style == AppTheme.Orange) C.red
                                 else if (radioOn) C.pop else if (C.modern) C.tileInk(on) else if (C.cut) {
                                     if (name == "Spotify") Color(0xff008f48) else C.text
                                 } else when (name) {

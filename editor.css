@@ -475,8 +475,8 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1
 #canvas .pcSlider.horizontal .tileContent{flex-direction:row;justify-content:flex-start}
 #canvas .pcSlider.horizontal .tileContent:before{inset:26cqmin 21cqmin 26cqmin 76cqmin;background:linear-gradient(to right,var(--ink) 60%,#ffffff38 60%)}
 #canvas .playbackSlider .tileContent:before{inset:42cqmin 39cqmin 119cqmin;background:linear-gradient(#293140ad 70%,var(--ink) 70%)}
-#canvas .playbackSlider.horizontal .tileContent:before{inset:27cqmin 27cqmin 51cqmin 104cqmin;background:linear-gradient(to right,var(--ink) 30%,#293140ad 30%)}
-#canvas .playbackSlider :is(.elapsedTime,.totalTime){position:absolute;font:14cqmin/1.1 monospace;color:white;background:#293140;border-radius:1em;padding:1cqmin 3cqmin}
+#canvas .playbackSlider.horizontal .tileContent:before{inset:39cqmin 27cqmin 39cqmin 104cqmin;background:linear-gradient(to right,var(--ink) 30%,#293140ad 30%)}
+#canvas .playbackSlider :is(.elapsedTime,.totalTime){position:absolute;font:14cqmin/1.1 monospace;color:white;padding:1cqmin 3cqmin}
 #canvas .playbackSlider .elapsedTime{bottom:91cqmin}
 #canvas .playbackSlider .totalTime{top:14cqmin}
 #canvas .playbackSlider.horizontal .elapsedTime{left:91cqmin;bottom:14cqmin}

@@ -20,6 +20,7 @@ private val paceTiles = listOf(0xffc6ff32,0xffbbf6e4,0xffffd8f3,0xff5bb5e6,0xfff
 internal val Palette.modern get() = style == AppTheme.Glow || style == AppTheme.Luna || style == AppTheme.Pace || style == AppTheme.Aura || style == AppTheme.Block
 internal val Palette.styled get() = modern || cut
 internal val Palette.pop get() = when(style) {
+    AppTheme.Orange -> Color(0xff592919)
     AppTheme.Glow -> red
     AppTheme.Luna -> Color(0xffeafa69)
     AppTheme.Pace -> Color(0xffc6ff32)
@@ -38,7 +39,7 @@ internal val Palette.navInk get() = when(style) {
     else -> text
 }
 internal fun Palette.tile(index: Int, active: Boolean = false): Color = when(style) {
-    AppTheme.Glow -> if (active) pop else panel
+    AppTheme.Orange, AppTheme.Glow -> if (active) pop else panel
     AppTheme.Luna -> if (active) pop else Color(lunaTiles[index % lunaTiles.size])
     AppTheme.Pace -> if (active) pop else Color(paceTiles[index % paceTiles.size])
     AppTheme.Aura -> if (active) Color(0xfffffa88) else Color(0x65000000)

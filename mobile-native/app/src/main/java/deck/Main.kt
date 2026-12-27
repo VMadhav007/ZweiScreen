@@ -65,6 +65,23 @@ internal fun clockPreferences(clock: JSONObject): Map<String, String> {
         "military" to clock.getBoolean("military").toString())
 }
 
+internal const val NOTICE_DURATION_MS = 5_000L
+
+private class TimedNotice(private val scope: CoroutineScope) {
+    private var expiry: Job? = null
+    var text by mutableStateOf("")
+        private set
+
+    fun show(message: String) {
+        expiry?.cancel()
+        text = message
+        expiry = if (message.isBlank()) null else scope.launch {
+            delay(NOTICE_DURATION_MS)
+            text = ""
+        }
+    }
+}
+
 class Deck(app: Application) : AndroidViewModel(app) {
     private val store = app.store
     val watch = Watch()
@@ -196,13 +213,17 @@ class Deck(app: Application) : AndroidViewModel(app) {
                 transfer = ""
                 refreshing = false
             }
-            android.widget.Toast.makeText(getApplication<Application>(), message,
-                android.widget.Toast.LENGTH_LONG).show()
+            refreshNotice.show(message)
         }
     }
 
     var busy by mutableStateOf(false)
-    var feedback by mutableStateOf("")
+    private val refreshNotice = TimedNotice(viewModelScope)
+    val refreshMessage get() = refreshNotice.text
+    private val actionNotice = TimedNotice(viewModelScope)
+    var feedback: String
+        get() = actionNotice.text
+        set(value) = actionNotice.show(value)
     var revision by mutableIntStateOf(0)
 
     fun send(
@@ -433,7 +454,7 @@ val C: Palette
 fun Modifier.frame(fill: Color, line: Color, clipContent: Boolean = false,
                    folded: Boolean = false, index: Int = 0): Modifier = when {
     C.modern -> themeFrame(C, fill, folded, index)
-    C.cut -> cutCard(fill, C.bg, folded)
+    C.cut -> cutCard(fill, C, folded)
     else -> pixelFrame(fill, line, clipContent)
 }
 

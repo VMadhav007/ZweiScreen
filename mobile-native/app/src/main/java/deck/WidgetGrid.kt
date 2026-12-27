@@ -308,7 +308,7 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
             val mediaTile = action == "Now playing" || action == "Open Music" || action == "Media"
             val fill = when {
                 !C.styled || mediaTile -> Color.Black
-                C.modern -> C.tile(index, chosen)
+                C.modern || C.style == AppTheme.Orange -> C.tile(index, chosen)
                 chosen -> mint
                 else -> C.panel
             }
@@ -450,7 +450,17 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                 }
             }
         }
-        val message = vm.feedback.ifBlank { monitor.error.ifBlank { backlight.error } }
+        // A failed poll can repeat indefinitely. Only a changed error or a new
+        // failure after recovery should start another five-second notice.
+        val error = monitor.error.ifBlank { backlight.error }
+        var errorVisible by remember(error) { mutableStateOf(error.isNotBlank()) }
+        LaunchedEffect(error) {
+            if (error.isNotBlank()) {
+                delay(NOTICE_DURATION_MS)
+                errorVisible = false
+            }
+        }
+        val message = vm.feedback.ifBlank { if (errorVisible) error else "" }
         if (message.isNotBlank()) Txt(message, 11, m = M.align(Alignment.BottomCenter).background(C.panel))
     }
     devices?.let { item ->

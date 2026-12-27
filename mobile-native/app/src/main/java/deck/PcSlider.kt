@@ -160,23 +160,19 @@ internal fun PlaybackSlider(reading: Reading, accent: Color, busy: Boolean,
                     val pad = d * (if (vertical) .28f else .13f)
                     fun point(f: Float) = if (vertical)
                         Offset(d / 2, size.height - pad - f * (size.height - 2 * pad))
-                    else Offset(pad + f * (size.width - 2 * pad), d * .38f)
+                    else Offset(pad + f * (size.width - 2 * pad), size.height / 2f)
                     drawLine(controlInk.copy(.7f), point(0f), point(1f), d * .22f, StrokeCap.Round)
                     drawLine(accent, point(0f), point(fraction), d * .22f, StrokeCap.Round)
                     drawCircle(Color.White, d * .085f, point(fraction))
                 }
                 val textSize = (side.value * .145f).toInt().coerceIn(6, 15)
-                @Composable fun stamp(text: String, align: Alignment) {
-                    Txt(text, textSize, Color.White, mono, M.align(align)
-                        .background(controlInk, CircleShape).padding(horizontal = side * .035f))
-                }
                 if (vertical) {
-                    stamp(total, Alignment.TopCenter)
-                    stamp(time, Alignment.BottomCenter)
+                    Txt(total, textSize, Color.White, mono, M.align(Alignment.TopCenter))
+                    Txt(time, textSize, Color.White, mono, M.align(Alignment.BottomCenter))
                 } else Row(M.fillMaxWidth().align(Alignment.BottomCenter).padding(bottom = side * .14f),
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    Txt(time, textSize, Color.White, mono, M.background(controlInk, CircleShape).padding(horizontal = side * .025f))
-                    Txt(total, textSize, Color.White, mono, M.background(controlInk, CircleShape).padding(horizontal = side * .025f))
+                    Txt(time, textSize, Color.White, mono, M.padding(horizontal = side * .025f))
+                    Txt(total, textSize, Color.White, mono, M.padding(horizontal = side * .025f))
                 }
             }
         }
