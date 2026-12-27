@@ -1,12 +1,10 @@
 # ZweiScreen
 
+![ZweiScreen in action on Android, from desktop shortcuts and music controls to the layout editor](docs/showcase/launch-v5.webp)
+
 Turn an Android phone into a control panel for your Windows or Linux PC. Launch an app, skip a track, or check what's using your memory without leaving the window you're working in. Connect over USB or Wi-Fi.
 
 **[Install](#installation)** · [Connect](#connect-your-phone) · [Screenshots](#on-your-phone) · [Customize](#customize-your-phone) · [Resource use](#resource-use)
-
-[![ZweiScreen on a desk beside a PC, showing the clock, music player, shortcuts and system controls. Download the launch film.](docs/showcase/launch.jpg)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.17/ZweiScreen-Launch-v3.mp4)
-
-[Download the launch film (47 seconds · 1080p)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.17/ZweiScreen-Launch-v3.mp4)
 
 ## Installation
 
