@@ -45,7 +45,7 @@ class Bridge(port: Int = 8765) {
                 .build()
     }
 
-    fun request(path: String, fields: List<Pair<String, String>>? = null): Request {
+    fun request(path: String, fields: List<Pair<String, String>>? = null, layoutDigest: String? = null): Request {
         return Request.Builder()
             .url("http://$host$path")
             .header("Host", host)
@@ -53,7 +53,11 @@ class Bridge(port: Int = 8765) {
             // The Python handler closes HTTP/1.0 replies. Only mouse batches use HTTP/1.1.
             .header("Connection", if (path == "/mouse") "keep-alive" else "close")
             .apply {
-                if (path == "/layout") header("X-Zwei-Art", "1")
+                if (!layoutDigest.isNullOrEmpty()) header("X-Phone-Layout", layoutDigest)
+                if (path == "/layout") {
+                    header("X-Zwei-Art", "1")
+                    header("X-Layout-Sync", "1")
+                }
                 if (fields != null)
                     post(
                         FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build()
@@ -62,14 +66,14 @@ class Bridge(port: Int = 8765) {
             .build()
     }
 
-    suspend fun get(path: String, fields: List<Pair<String, String>>? = null): JSONObject =
-        query(path, fields, null)
+    suspend fun get(path: String, fields: List<Pair<String, String>>? = null, layoutDigest: String? = null): JSONObject =
+        query(path, fields, null, layoutDigest)
 
     internal suspend fun poll(path: String, decoder: FeedDecoder): JSONObject =
         query(path, null, decoder)
 
-    private suspend fun query(path: String, fields: List<Pair<String, String>>?, decoder: FeedDecoder?) =
-        execute(request(path, fields),
+    private suspend fun query(path: String, fields: List<Pair<String, String>>?, decoder: FeedDecoder?, layoutDigest: String? = null) =
+        execute(request(path, fields, layoutDigest),
             when {
                     path.startsWith("/refresh?") -> 22000L
                     path.startsWith("/media/events") -> 18000L

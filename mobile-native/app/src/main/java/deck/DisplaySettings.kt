@@ -14,6 +14,13 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
+internal val LocalShortcutIcons = compositionLocalOf<JSONObject?> { null }
+@Composable
+internal fun cachedShortcutIcon(name: String): String {
+    val last = VM.current.shortcutAppearance[name] ?: LocalShortcutIcons.current?.s(name)
+    return last.orEmpty().ifBlank { shortcuts[name] ?: "grid" }
+}
+
 internal val LocalSymbols = compositionLocalOf<Map<String, String>> { emptyMap() }
 
 @Composable

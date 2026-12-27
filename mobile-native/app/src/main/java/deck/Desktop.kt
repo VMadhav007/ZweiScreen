@@ -75,11 +75,10 @@ fun Texture(id: Int = R.drawable.dots, ink: Color = Dark.raised) {
 
 @Composable
 fun Dock(slots: List<String>?, backgrounds: List<String>, reading: Reading, open: (String) -> Unit) {
-    val images = backgroundImages(backgrounds)
     val vm = VM.current
     val b = Link.current
     val desktop = remember(reading.data) { reading.data.rows("shortcuts").associateBy { it.s("label") } }
-    val items = slots ?: desktop.keys.toList()
+    val items = slots ?: desktop.keys.ifEmpty { vm.shortcutAppearance.keys }.toList()
     val media = feed("/media", 1500, items.any { it in transport }).data
     val playing = media.s("status") == "Playing"
     var dialog by remember { mutableStateOf<JSONObject?>(null) }
@@ -94,6 +93,7 @@ fun Dock(slots: List<String>?, backgrounds: List<String>, reading: Reading, open
     val glow = C.style == AppTheme.Glow
     BoxWithConstraints(M.widthIn(max = 920.dp).fillMaxSize().padding(14.dp, 36.dp)) {
         val cols = if (maxWidth >= 492.dp) 4 else if (glow) 2 else if (maxWidth >= 332.dp) 3 else 2
+        val cellWidth = maxWidth / cols
         val rows = if (glow && cols == 4) 2 else 3
         val h = floor((maxHeight.value - 24 - 8 * (rows - 1)) / rows)
             .coerceIn(36f, if (glow) 220f else 112f).dp
@@ -194,7 +194,7 @@ fun Dock(slots: List<String>?, backgrounds: List<String>, reading: Reading, open
                                         else if (on) C.red else Color.Black,
                                         C.line, clipContent = patterned, folded = true, index = i,
                                     )
-                                    .then(if (patterned) M.clipToBounds().controlPattern(images[background], false) else M)
+                                    .then(if (patterned) M.clipToBounds().controlPattern(widgetImage(widgetWallpapers[background], cellWidth, h), false) else M)
                                     .combinedClickable(
                                         enabled = !vm.busy,
                                         onLongClick =
@@ -250,7 +250,8 @@ fun Dock(slots: List<String>?, backgrounds: List<String>, reading: Reading, open
                                         "Media library" -> "folder"
                                         "Open Monitor" -> "monitor"
                                         else -> item.s("icon").ifBlank {
-                                            if (item.optBoolean("website")) "globe" else shortcuts[name] ?: "grid"
+                                            if (name !in desktop) cachedShortcutIcon(name)
+                                            else if (item.optBoolean("website")) "globe" else shortcuts[name] ?: "grid"
                                         }
                                     },
                                     if (available || options) ink else if (C.modern || patterned) ink.copy(.48f) else hardware.edge,

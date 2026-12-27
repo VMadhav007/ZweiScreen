@@ -21,6 +21,61 @@ def example():
 
 
 class LayoutTests(unittest.TestCase):
+    def test_switch_desktops_and_preserve_pending_edits(self):
+        phone = example()
+        phone["pages"][0]["tiles"][0]["action"] = "Windows app"
+        phone["shortcutIcons"] = {"Windows app": "Star"}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(layout, "FILE", Path(tmp)/"layout.json"):
+            self.assertTrue(layout.receive_phone(json.dumps(phone), {}))
+            self.assertEqual(phone, layout.read({}))
+            edited = copy.deepcopy(phone)
+            edited["pages"][0]["name"] = "Linux"
+            layout.save(edited, {})
+            self.assertFalse(layout.receive_phone(json.dumps(phone), {}))
+            self.assertEqual(edited, layout.read({}))
+            state = layout.phone_state()
+            state["served"] = layout.revision(edited)
+            layout.write_json(layout.FILE.with_name("phone-layout.json"), state)
+            newer = copy.deepcopy(edited)
+            newer["pages"][0]["name"] = "Pending"
+            layout.save(newer, {})
+            self.assertFalse(layout.receive_phone(json.dumps(edited), {}))
+            self.assertEqual(newer, layout.read({}))
+
+    def test_phone_handshake_and_stale_editor(self):
+        from urllib.parse import urlencode
+        with tempfile.TemporaryDirectory() as tmp, patch.object(layout, "FILE", Path(tmp)/"layout.json"):
+            with ThreadingHTTPServer(("127.0.0.1", 0), Editor) as editor, ThreadingHTTPServer(("127.0.0.1", 0), Panel) as bridge:
+                bridge.token = "test-token"
+                for server in (editor, bridge):
+                    threading.Thread(target=server.serve_forever, daemon=True).start()
+                def call(server, path, headers, body=None):
+                    conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+                    try:
+                        conn.request("GET" if body is None else "POST", path, body, headers)
+                        response = conn.getresponse()
+                        return response.status, response.getheader("X-Layout-Revision"), json.loads(response.read())
+                    finally:
+                        conn.close()
+                try:
+                    phone = example()
+                    headers = {"X-PhoneDeck": "app", "X-Phone-Layout": "unknown"}
+                    web = {"X-Zwei-Editor": "1", "Origin": f"http://127.0.0.1:{editor.server_port}"}
+                    _, stale, _ = call(editor, "/layout", web)
+                    self.assertTrue(call(bridge, "/refresh?since=", headers)[2]["syncLayout"])
+                    self.assertEqual(409, call(bridge, "/layout", headers)[0])
+                    with patch("wallpaper_sync.notify_editor"):
+                        status, _, _ = call(bridge, "/phone-layout", headers,
+                                            urlencode({"layout": json.dumps(phone), "token": bridge.token}))
+                    self.assertEqual(200, status)
+                    self.assertEqual(phone, call(editor, "/phone-layout", web)[2]["layout"])
+                    self.assertEqual(409, call(editor, "/layout", {**web, "X-Layout-Revision": stale},
+                                               json.dumps(layout.DEFAULT))[0])
+                    self.assertEqual(phone, layout.read({}))
+                finally:
+                    bridge.shutdown()
+                    editor.shutdown()
+
     def test_validation(self):
         for change in (dict(x=-1), dict(w=9), dict(h=5), dict(rotation=True), dict(rotation=45), dict(h=0), dict(y=True),
                        dict(action="arbitrary command"), dict(color="invalid")):

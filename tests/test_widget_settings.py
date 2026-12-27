@@ -33,6 +33,19 @@ class WidgetSettingsTest(unittest.TestCase):
         self.assertEqual([t["crops"]["a"*64]["zoom"] for t in saved["pages"][0]["tiles"]],[2,3])
         self.assertNotIn("mediaCrops",saved)
 
+    def test_precompiled_cassettes(self):
+        from pathlib import Path
+        from PIL import Image
+        assets = Path(__file__).resolve().parents[1] / "mobile-native/app/src/main/res/drawable-nodpi"
+        self.assertEqual({p.stem for p in assets.glob("cassette_*")}, set(layout.CASSETTES))
+        for face in layout.CASSETTES:
+            with self.subTest(face=face), Image.open(assets / (face + ".webp")) as shell:
+                alpha = shell.getchannel("A")
+                self.assertEqual(alpha.getpixel((0, 0)), 0)
+                self.assertEqual(alpha.getpixel((shell.width // 2, shell.height // 6)), 0)
+                self.assertEqual(alpha.getpixel((shell.width // 2, shell.height * 9 // 10)), 255)
+                self.assertFalse((assets / (face + ".png")).exists())
+
     def test_music_faces(self):
         for tile in self.page["tiles"]:
             del tile["crops"]
@@ -40,6 +53,9 @@ class WidgetSettingsTest(unittest.TestCase):
         a.update(action="Now playing", musicFace="case")
         b.update(action="Open Music", musicFace="vinyl")
         self.assertEqual(layout.validate(self.data, {}), self.data)
+        for face in layout.CASSETTES:
+            a.update(musicFace=face)
+            self.assertEqual(layout.validate(self.data, {}), self.data)
         a.update(musicFace="cover")
         layout.validate(self.data, {})
         for change in (dict(action="Media"), dict(action="Open Music", musicFace="bogus")):

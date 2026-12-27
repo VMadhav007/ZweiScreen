@@ -155,7 +155,7 @@ class Sessions:
                     self.cover = await asyncio.wait_for(thumbnail(props.thumbnail), 1.5)
                 except Exception:
                     self.cover = ""
-                self.cover_key = data["track"]
+                self.cover_key = data["track"] if self.cover else None
             if "outputVolume" not in result:
                 try:
                     volume = audio.player_volume(data["player"])

@@ -1,4 +1,5 @@
 """Shared, versioned desktop layout. No command strings or executable content."""
+import hashlib
 import json
 import os
 import re
@@ -49,7 +50,13 @@ DOCK_ACTIONS = ["Previous", "Play / Pause", "Next", "Open Music", "Open Clock",
                 "Stopwatch", "Alarm", "Pomodoro", "Open Media", "Media library", "Open Monitor"]
 WIDGETS = [action for group in GROUPS.values() for action in group]
 FIXED_BACKGROUNDS = ["", *GROUPS["Clock"], *GROUPS["Media"], "Now playing", "Open Music"]
+CASSETTES = tuple(f"cassette_{i}" for i in range(4, 8))
 WIDGET_WALLPAPERS = {
+    "bg3": "Denim stars",
+    "bg4": "Glass blocks",
+    "bg5": "Pastel mosaic",
+    "bg6": "Daisy paws",
+    "bg7": "Sky checks",
     "gingham_stars": "Stitched stars", "haze": "Haze glow", "starlight": "Starlight",
     "blue_flame": "Pixel flames", "ripple": "Ripple", "clouds": "Cloud hearts",
     "cherries": "Cherries",
@@ -91,7 +98,11 @@ def validate_crops(crops):
 
 
 def validate(data, shortcuts):
-    require(type(data) is dict and set(data) - {"wallpaperBrightness", "mediaCrops"} in ({"version", "pages"}, {"version", "pages", "clock"}) and type(data["version"]) is int and data["version"] == 1)
+    require(type(data) is dict and set(data) - {"wallpaperBrightness", "mediaCrops", "shortcutIcons"} in ({"version", "pages"}, {"version", "pages", "clock"}) and type(data["version"]) is int and data["version"] == 1)
+    if "shortcutIcons" in data:
+        icons = data["shortcutIcons"]
+        require(isinstance(icons, dict) and all(name.isprintable() and len(name) <= 32 and
+                isinstance(icon, str) and icon in NAV_ICONS for name, icon in icons.items()))
     if "mediaCrops" in data:
         validate_crops(data["mediaCrops"])
     if "wallpaperBrightness" in data:
@@ -146,9 +157,11 @@ def validate(data, shortcuts):
             if "widgetBackground" in tile:
                 require(tile["action"] not in FIXED_BACKGROUNDS and
                         tile["widgetBackground"] in ("default", "gingham", *WIDGET_WALLPAPERS))
+            if tile.get("musicFace") in ("cassette_1", "cassette_2", "cassette_3"):
+                tile["musicFace"] = "cassette_7"
             if "musicFace" in tile:
                 require(tile["action"] in ("Open Music", "Now playing") and
-                        tile["musicFace"] in ("case", "spin", "cover", "vinyl"))
+                        tile["musicFace"] in ("case", "spin", "cover", "vinyl", *CASSETTES))
             if "calendarFace" in tile:
                 require(tile["action"] in ("Time", "Date") and tile["calendarFace"] in
                         ("classic", "blocks", "circuit", "blue", "orbit", "coral", "weekday"))
@@ -185,15 +198,46 @@ def validate(data, shortcuts):
     return data
 
 
+def revision(data):
+    return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def phone_state():
+    try:
+        return json.loads(FILE.with_name("phone-layout.json").read_text("utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
+def receive_phone(raw, shortcuts):
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    state = phone_state()
+    if digest == state.get("digest"):
+        return False
+    data = json.loads(raw)
+    labels = set()
+    for page in data["pages"]:
+        labels.update(page.get("dock", []))
+        labels.update(tile["action"] for tile in page["tiles"])
+    require(all(isinstance(label, str) and len(label) <= 32 and
+                (not label or label.isprintable()) for label in labels))
+    validate(data, set(shortcuts) | labels)
+    changed = revision(data) != state.get("served")
+    if changed:
+        write_json(FILE, data)
+    write_json(FILE.with_name("phone-layout.json"), {"digest": digest, "actions": sorted(labels)})
+    return changed
+
+
 def read(shortcuts):
     try:
-        return validate(json.loads(FILE.read_text("utf-8")), shortcuts)
+        return validate(json.loads(FILE.read_text("utf-8")), set(shortcuts) | set(phone_state().get("actions", [])))
     except FileNotFoundError:
         return DEFAULT
 
 
 def save(data, shortcuts):
-    validate(data, shortcuts)
+    validate(data, set(shortcuts) | set(phone_state().get("actions", [])))
     write_json(FILE, data)
 
 

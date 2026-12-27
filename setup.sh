@@ -59,6 +59,13 @@ apk="ZweiScreen-$version.apk"
 verified "$zip"
 unzip -q "$zip"
 [[ -f ZweiScreen-Bridge/install-linux.sh && -f ZweiScreen-Bridge/zweiscreen.py ]] || fail "Unexpected archive layout."
+art=ZweiScreen-Bridge/mobile-native/app/src/main/res/drawable-nodpi
+for asset in cassette_{4..7} widget_bg{3..7}; do
+    [[ -s "$art/$asset.webp" ]] || fail "Incomplete bridge archive: missing $asset.webp"
+done
+if [[ -f "$dest/zweiscreen.py" ]] && ! $verify; then
+    echo "Updating $dest in place. Settings and pairing will be kept."
+fi
 if $verify; then
     verified "$apk"
     exit 0

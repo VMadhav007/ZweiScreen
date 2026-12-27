@@ -36,6 +36,7 @@ internal fun AlbumTile(reading: Reading, face: String, accent: Color, label: Str
     val haptic = LocalHapticFeedback.current
     val send by rememberUpdatedState(command)
     var travel by remember { mutableFloatStateOf(0f) }
+    val cassette = cassettes[face]
     val art = data.s("art")
     val previous = data.optBoolean("previous")
     val next = data.optBoolean("next")
@@ -88,7 +89,7 @@ internal fun AlbumTile(reading: Reading, face: String, accent: Color, label: Str
                 if (next && !busy) add(CustomAccessibilityAction("Next track") { send("Next"); true })
                 if (previous && !busy) add(CustomAccessibilityAction("Previous track") { send("Previous"); true })
             }
-        }.background(Color(0xff303036))) {
+        }.background(if (cassette == null) Color(0xff303036) else Color.Transparent)) {
         val offset by animateFloatAsState(travel, if (travel == 0f) tween(180) else snap(),
             label = "Album slide")
         if (offset != 0f) {
@@ -111,8 +112,9 @@ internal fun AlbumTile(reading: Reading, face: String, accent: Color, label: Str
             }
         }
         Box(M.fillMaxSize().graphicsLayer { translationX = offset * size.width }
-            .background(Color.Black), Alignment.Center) {
-            when (face) {
+            .background(if (cassette == null) Color.Black else Color.Transparent), Alignment.Center) {
+            if (cassette != null) CassetteFace(cassette, art, accent)
+            else when (face) {
                 "case", "spin" -> JewelCase(art, accent, offset, face == "spin" && playing)
                 "vinyl" -> Vinyl(reading, title, accent, offset)
                 else -> AlbumArt(art, accent)

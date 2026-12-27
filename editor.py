@@ -24,6 +24,8 @@ class Editor(BaseHTTPRequestHandler):
     def reply(self, status, data, mime="application/json"):
         body = data if isinstance(data, bytes) else json.dumps(data).encode()
         self.send_response(status)
+        if status == 200 and self.path in ("/layout", "/phone-layout"):
+            self.send_header("X-Layout-Revision", layout.revision(data.get("layout", data)))
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         # Only the bundled artwork is reusable. Layouts and private media stay uncached.
@@ -60,6 +62,10 @@ class Editor(BaseHTTPRequestHandler):
             return self.reply(200, (assets / f"widget_{name}.webp").read_bytes(), "image/webp")
         if self.command == "GET" and self.path.startswith("/widget-face/"):
             name = self.path.removeprefix("/widget-face/")
+            if name.removesuffix(".webp") in layout.CASSETTES:
+                name = name.removesuffix(".webp")
+                assets = Path(__file__).parent / "mobile-native/app/src/main/res/drawable-nodpi"
+                return self.reply(200, (assets / f"{name}.webp").read_bytes(), "image/webp")
             if name not in ("blocks","circuit","blue","orbit","coral","weekday","case"):
                 return self.reply(404, "Unknown face")
             assets = Path(__file__).parent / "mobile-native/app/src/main/res/drawable-nodpi"
@@ -87,10 +93,14 @@ class Editor(BaseHTTPRequestHandler):
             if self.command == "POST" and self.headers.get("Origin") != "http://" + host:
                 return self.reply(403, "Invalid origin")
             return self.art()
-        if self.path not in ("/layout", "/applications", "/refresh") or self.headers.get("X-Zwei-Editor") != "1":
+        if self.path not in ("/layout", "/applications", "/refresh", "/phone-layout") or self.headers.get("X-Zwei-Editor") != "1":
             return self.reply(403, "Editor access required")
         try:
             with self.lock:
+                if self.path == "/phone-layout":
+                    if self.command != "GET":
+                        return self.reply(405, "GET required")
+                    return self.reply(200, {"layout": layout.read({**apps, **custom_apps.read()})})
                 if self.command == "POST":
                     if self.headers.get("Origin") != "http://" + host:
                         return self.reply(403, "Invalid origin")
@@ -98,13 +108,16 @@ class Editor(BaseHTTPRequestHandler):
                     if not 0 < size <= 131072:
                         return self.reply(400, "Invalid file size")
                     data = json.loads(self.rfile.read(size))
+                    base = self.headers.get("X-Layout-Revision")
+                    if base and base != layout.revision(layout.read({**apps, **custom_apps.read()})):
+                        return self.reply(409, "Layout changed. Download your draft or reload the editor before saving.")
                     if self.path == "/refresh":
                         return self.reply(200, {"id": layout.request_refresh()})
                     if self.path == "/applications":
                         return self.reply(200, custom_apps.update(data, apps))
                     choices = {**apps, **custom_apps.read()}
                     if self.headers.get("X-Validate") == "1":
-                        layout.validate(data, choices)
+                        layout.validate(data, set(choices) | set(layout.phone_state().get("actions", [])))
                     else:
                         layout.save(data, choices)
                     return self.reply(200, data)

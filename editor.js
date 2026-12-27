@@ -64,7 +64,7 @@ function automaticIcon(target) {
   return "";
 }
 function shortcutIcon(name) {
-  if(!config || !Object.hasOwn(config.added,name)) return "";
+  if(!config || !Object.hasOwn(config.added,name)) return deck?.shortcutIcons?.[name] || "";
   return Object.hasOwn(config.shortcutIcons,name) ? config.shortcutIcons[name] : automaticIcon(config.added[name]);
 }
 function icon(name,custom=true) {
@@ -132,12 +132,19 @@ const tile = () => page().tiles[selected];
 const snapshot = () => structuredClone({deck,index,selected});
 const dirty = () => JSON.stringify(deck) !== saved;
 const message=toast;
+let layoutRevision;
 async function request(data, validate = false, path = "/layout") {
   const headers = {"X-Zwei-Editor":"1", "X-Validate":validate ? "1":"0"};
+  if (layoutRevision && data !== undefined && !validate && ["/layout","/refresh"].includes(path)) headers["X-Layout-Revision"]=layoutRevision;
   const response = await fetch(path, data === undefined ? {headers} :
     {method:"POST", headers:{...headers,"Content-Type":"application/json"}, body:JSON.stringify(data)});
   const result = await response.json();
   if (!response.ok) throw Error(result);
+  if(["/layout","/phone-layout"].includes(path) && !validate) {
+    const revision=response.headers.get("X-Layout-Revision");
+    if(data!==undefined || !layoutRevision) layoutRevision=revision;
+    else result.revision=revision;
+  }
   return result;
 }
 function recordEdit() {
@@ -1087,7 +1094,9 @@ function frameRadius(t) {
 function paintFrame(b,t) {
   if(!b || !hasFrame(t)) return;
   const radius=frameRadius(t);
-  const width=t.border??0;
+  const clock=["Time","Date"].includes(t.action);
+  if(clock) b.style.background="transparent";
+  const width=clock ? 0 : t.border??0;
   const color=t.borderColor??"#ffffff";
   positionBox(b,t);
   b.style.setProperty("--digit-scale",1-radius*.0059);
@@ -1148,7 +1157,7 @@ function frameControls(t) {
   $("musicFaceRow").hidden=!["Now playing","Open Music"].includes(t.action);
   $("musicFace").value=t.musicFace||"case";
   $("faceHelp").hidden=$("calendarFaceRow").hidden && $("musicFaceRow").hidden;
-  $("frameControls").hidden=!t.action;
+  $("frameControls").hidden=!t.action || ["Time","Date"].includes(t.action);
   if($("frameControls").hidden) return;
   $("radius").value=2*(frameRadius(t));
   $("border").value=Math.round((t.border??0)*100/12);
@@ -1343,7 +1352,14 @@ function render() {
       }
       if(["Open Music","Now playing"].includes(t.action)) {
         b.classList.add("albumTile");
-        if(t.musicFace!=="cover") {
+        if(/^cassette_[4-7]$/.test(t.musicFace)) {
+          b.dataset.face="tape";
+          const shell=element("img","tape");
+          shell.alt="";
+          shell.decoding="async";
+          shell.src="/widget-face/"+t.musicFace+".webp";
+          b.append(shell);
+        } else if(t.musicFace!=="cover") {
           b.dataset.face=t.musicFace==="vinyl"?"vinyl":"case";
           b.classList.toggle("spinning",t.musicFace==="spin");
           b.append(element("span","disc"));
@@ -1790,35 +1806,45 @@ function stopWatching() {
   wallEvents = null;
 }
 // The bridge wakes the editor on phone color and wallpaper changes.
-async function syncPhoneColor() {
+async function syncPhoneLayout() {
   const baseline=saved;
   try {
-    const remote=(await request()).layout.clock?.color;
-    if(!remote || saved!==baseline) return;
-    const previous=JSON.parse(saved);
-    if(remote===previous.clock?.color) return;
-    const apply=data=>{
-      if(data.clock?.color===previous.clock?.color)
-        data.clock={...data.clock,color:remote};
-    };
-    const conflict=deck.clock?.color!==previous.clock?.color;
-    for(const entry of [...past,...future]) apply(entry.deck);
-    apply(deck);
-    apply(previous);
-    saved=JSON.stringify(previous);
-    updateStatus();
-    if(conflict) return toast("Phone color changed. Your draft color is still selected.");
-    if(!$("clockSettings").hidden) clockPanel();
-    drawClock();
-    document.querySelectorAll("#canvas .timeTile").forEach(b=>b.style.setProperty("--ink",remote));
-  } catch { /* Reconnect or reopening the editor reads the saved color. */ }
+    const remote=await request(undefined,false,"/phone-layout");
+    if(saved!==baseline || remote.revision===layoutRevision) return;
+    const incoming=identifyWidgets(remote.layout);
+    if(dirty()) {
+      const previous=JSON.parse(baseline);
+      const color=incoming.clock?.color;
+      const original=previous.clock?.color;
+      if(color && color!==original) {
+        previous.clock={...previous.clock,color};
+        if(JSON.stringify(previous)===JSON.stringify(incoming)) {
+          for(const data of [deck,...past.map(entry=>entry.deck),...future.map(entry=>entry.deck)]) {
+            if(data.clock?.color===original) data.clock={...data.clock,color};
+          }
+          saved=JSON.stringify(incoming);
+          layoutRevision=remote.revision;
+          render();
+          return;
+        }
+      }
+      return toast("The phone layout changed. Download your draft or reload the editor.",true);
+    }
+    deck=incoming;
+    saved=JSON.stringify(deck);
+    layoutRevision=remote.revision;
+    past.length=future.length=0;
+    index=Math.min(index,deck.pages.length-1);
+    selected=-1;
+    render();
+  } catch { /* Reconnect or reopening the editor reads the saved layout. */ }
 }
 function watchWallpaper() {
   if (!deck || document.hidden || wallEvents) return;
   const stream = wallEvents = new EventSource("/wallpaper/events");
   stream.onmessage = event => {
     if (wallEvents !== stream) return;
-    syncPhoneColor();
+    syncPhoneLayout();
     const state = JSON.parse(event.data);
     if (!state.revision) {
       if (!$("wall").hasAttribute("data-id")) previewFromPC();

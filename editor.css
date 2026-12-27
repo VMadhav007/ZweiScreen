@@ -638,3 +638,11 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:1
 #acceptConfirm{background:var(--danger);color:var(--panel)}
 #acceptConfirm:hover{filter:brightness(.92)}
 #applications #appList{max-height:36dvh}
+
+#canvas .albumTile[data-face="tape"] .tileContent {background:transparent;container-type:size}
+#canvas .tape {
+  width:min(100cqw,195cqh);
+  height:min(100cqh,70.42cqw);
+  background:radial-gradient(circle at 62% 46%,#f28048 0 22%,transparent 23%) center 16% / 89% 72% no-repeat,
+    linear-gradient(140deg,#23445a,#33376b 57%,#895d7a) center 16% / 89% 72% no-repeat;
+}

@@ -114,11 +114,35 @@ class Panel(BaseHTTPRequestHandler):
             import pc_art
             return pc_art.serve(self, self.path[5:])
         if self.path.startswith("/refresh?since="):
-            previous = self.path.partition("=")[2]
+            params = parse_qs(self.path.partition("?")[2])
+            previous = params.get("since", [""])[0]
+            digest = self.headers.get("X-Phone-Layout", "")
+            if digest and digest != deck_layout.phone_state().get("digest"):
+                return self.respond(200, {"syncLayout": True})
             return self.respond(200, {"id": deck_layout.wait_refresh(previous)})
         if self.path == "/layout":
             try:
-                data = deck_layout.read(shortcuts_for_pc())
+                with deck_layout.layout_lock:
+                    digest = self.headers.get("X-Phone-Layout", "")
+                    if digest and digest != deck_layout.phone_state().get("digest"):
+                        return self.respond(409, {"error": "Phone layout needed."})
+                    data = deck_layout.read(shortcuts_for_pc())
+                    if self.headers.get("X-Layout-Sync") == "1":
+                        state = deck_layout.phone_state()
+                        registered, overrides = custom_apps.registry()
+                        icons = dict(data.get("shortcutIcons", {}))
+                        for label, target in registered.items():
+                            icon = overrides.get(label) or custom_apps.default_icon(target)
+                            if icon:
+                                icons[label] = icon
+                            else:
+                                icons.pop(label, None)
+                        if icons or "shortcutIcons" in data:
+                            data = dict(data, shortcutIcons=icons)
+                        served = deck_layout.revision(data)
+                        if state.get("served") != served:
+                            state["served"] = served
+                            deck_layout.write_json(deck_layout.FILE.with_name("phone-layout.json"), state)
                 if self.headers.get("X-Zwei-Art") == "1":
                     import pc_art
                     data = dict(data, art=pc_art.manifest())
@@ -195,11 +219,11 @@ class Panel(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_client():
             return self.respond(403, {"error": "ZweiScreen authentication required."})
-        if self.path not in ("/clock-color", "/wallpaper", "/launch", "/media", "/brightness", "/monitor", "/mouse", "/processes/end", "/processes/kill", "/devices"):
+        if self.path not in ("/phone-layout", "/clock-color", "/wallpaper", "/launch", "/media", "/brightness", "/monitor", "/mouse", "/processes/end", "/processes/kill", "/devices"):
             return self.respond(404, {"error": "Unknown endpoint."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= (1024 * 1024 if self.path in ("/processes/end", "/wallpaper") else 2048):
+            if not 0 < length <= (1024 * 1024 if self.path in ("/processes/end", "/wallpaper", "/phone-layout") else 2048):
                 raise ValueError
             fields = parse_qs(self.rfile.read(length).decode("ascii"))
         except ValueError:
@@ -214,6 +238,17 @@ class Panel(BaseHTTPRequestHandler):
                 return self.respond(400, {"error": "Invalid PC brightness."})
             except OSError as error:
                 return self.respond(503, {"error": str(error)})
+        if self.path == "/phone-layout":
+            import wallpaper_sync
+            try:
+                [raw] = fields.get("layout", [])
+                with deck_layout.layout_lock:
+                    changed = deck_layout.receive_phone(raw, shortcuts_for_pc())
+                if changed:
+                    wallpaper_sync.notify_editor()
+                return self.respond(200, {})
+            except (ValueError, TypeError, KeyError, AttributeError, RecursionError, OSError):
+                return self.respond(400, {"error": "Cannot import phone layout."})
         if self.path == "/clock-color":
             import wallpaper_sync
             try:

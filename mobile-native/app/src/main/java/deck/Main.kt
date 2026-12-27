@@ -88,6 +88,18 @@ class Deck(app: Application) : AndroidViewModel(app) {
     val positions = mutableMapOf<String, Long>()
     internal var forecast: Forecast? = null
     internal val covers = CoverCache()
+    internal var shortcutAppearance by mutableStateOf(emptyMap<String, String>())
+        private set
+
+    fun rememberShortcuts(connection: JSONObject) {
+        if (!connection.has("shortcuts")) return
+        shortcutAppearance = connection.rows("shortcuts").associate { shortcut ->
+            shortcut.s("label") to shortcut.s("icon").ifBlank {
+                if (shortcut.optBoolean("website")) "globe" else ""
+            }
+        }
+    }
+
     val settings =
         store.data
             .map { p -> p.asMap().mapKeys { it.key.name }.mapValues { it.value.toString() } }
@@ -152,12 +164,93 @@ class Deck(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val stockLayout by lazy {
+        val pages = org.json.JSONArray()
+        nativePages.forEach { name ->
+            pages.put(JSONObject().put("type", name).put("name", name)
+                .put("visible", true).put("tiles", org.json.JSONArray()))
+        }
+        JSONObject().put("version", 1).put("pages", pages).toString()
+    }
+
+    private var snapshotPrefs: Preferences? = null
+    private var snapshotLayout = ""
+    private suspend fun currentLayout(): String {
+        val prefs = store.data.first()
+        if (prefs == snapshotPrefs) return snapshotLayout
+        val raw = prefs[stringPreferencesKey("deckLayout")] ?: stockLayout
+        val layout = JSONObject(raw)
+        var changed = false
+        layout.rows("pages").forEachIndexed { pageIndex, page ->
+            page.rows("tiles").forEachIndexed { tileIndex, tile ->
+                val action = tile.s("action")
+                val music = action == "Open Music" || action == "Now playing"
+                if (music || action == "Time" || action == "Date") {
+                    val id = tile.optString("widgetId", "legacy_${pageIndex}_$tileIndex")
+                    val field = if (music) "musicFace" else "calendarFace"
+                    val choices = if (music) musicFaces else calendarFaces
+                    val initial = tile.optString(field, choices.first())
+                    val face = prefs[stringPreferencesKey("widgetFace.$id.$action")]?.removePrefix("$initial:")
+                    if (face != null && face != initial && face in choices) {
+                        tile.put(field, face)
+                        changed = true
+                    }
+                }
+            }
+        }
+        val brightness = prefs[stringPreferencesKey("wallpaperBrightness")]?.toIntOrNull()
+        if (brightness != null && brightness in 0..100 && brightness != layout.optInt("wallpaperBrightness", 42)) {
+            layout.put("wallpaperBrightness", brightness)
+            changed = true
+        }
+        val ink = prefs[stringPreferencesKey("ink")]
+        if (hexInk(ink) != null && ink != layout.optJSONObject("clock")?.s("color")) {
+            layout.put("clock", (layout.optJSONObject("clock") ?: JSONObject()).put("color", ink))
+            changed = true
+        }
+        val clock = layout.optJSONObject("clock")
+        if (clock != null && clock.has("face")) {
+            val face = prefs[stringPreferencesKey("face")]?.toIntOrNull()?.let { faces.getOrNull(it - 1) }
+            val level = prefs[stringPreferencesKey("brightness")]?.toFloatOrNull()?.let { (it * 100).roundToInt() }
+            val values = mapOf("face" to face, "brightness" to level,
+                "seconds" to prefs[stringPreferencesKey("seconds")]?.toBooleanStrictOrNull(),
+                "military" to prefs[stringPreferencesKey("military")]?.toBooleanStrictOrNull())
+            for ((key, value) in values) if (value != null && clock.opt(key) != value) {
+                clock.put(key, value)
+                changed = true
+            }
+        }
+        snapshotLayout = if (changed) layout.toString() else raw
+        snapshotPrefs = prefs
+        return snapshotLayout
+    }
+
+    private var hashedLayout = ""
+    private var layoutDigest = ""
+    private fun digest(raw: String): String {
+        if (raw != hashedLayout) {
+            layoutDigest = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+            hashedLayout = raw
+        }
+        return layoutDigest
+    }
+
     suspend fun watchRefresh(bridge: Bridge) {
         val key = stringPreferencesKey("pcRefresh")
         var previous = store.data.first()[key].orEmpty()
         while (currentCoroutineContext().isActive) {
             try {
-                val id = bridge.get("/refresh?since=$previous").getString("id")
+                val raw = currentLayout()
+                val digest = digest(raw)
+                val response = bridge.get("/refresh?since=$previous", layoutDigest = digest)
+                if (response.optBoolean("syncLayout")) {
+                    if (!refreshing && currentLayout() == raw)
+                        bridge.send("/phone-layout", listOf("layout" to raw))
+                    else delay(250)
+                    continue
+                }
+                val id = response.getString("id")
                 if (id.isEmpty()) continue
                 while (refreshing) delay(250)
                 refreshLayout(bridge, id)
@@ -176,7 +269,15 @@ class Deck(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val message = try {
                 colorSync?.join()
-                val data = bridge.get("/layout")
+                val current = currentLayout()
+                val fingerprint = digest(current)
+                val data = try {
+                    bridge.get("/layout", layoutDigest = fingerprint)
+                } catch (e: BridgeError) {
+                    if (e.status != 409) throw e
+                    bridge.send("/phone-layout", listOf("layout" to current))
+                    bridge.get("/layout", layoutDigest = fingerprint)
+                }
                 if (wallpaperPending) wallpaperRetry.value++
                 val pages = parseLayout(data)
                 val art = data.remove("art") as? JSONObject
@@ -523,6 +624,10 @@ fun Icon(name: String, size: Int = 22, color: Color = C.text, badge: Boolean = f
         SymbolIcon(symbol, size, color, name.startsWith("Website · "))
         return
     }
+    if (LocalSymbols.current.isEmpty() && name.firstOrNull()?.isUpperCase() == true) {
+        Spacer(M.size(size.dp))
+        return
+    }
     val theme = AppTheme.from(Pref.current)
     if (theme != AppTheme.Dark || name in listOf("map-pin", "palette", "lyrics")) {
         ThemeIcon(theme, name, size, color, badge)
@@ -728,6 +833,7 @@ fun feed(path: String, ms: Long, enabled: Boolean = true): Reading {
                     else if (legacy) "/media"
                     else "/media/events?since=" + android.net.Uri.encode(since)
                 val data = b.poll(url, decoder)
+                if (path.startsWith("/connection") && data !== reading.data) vm.rememberShortcuts(data)
                 // Identical metrics are still samples. Playing media needs a new time anchor.
                 if (data !== reading.data || path == "/metrics" ||
                     (path == "/media" && data.s("status") == "Playing")) {

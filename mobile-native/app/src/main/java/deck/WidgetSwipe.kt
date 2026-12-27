@@ -9,7 +9,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
-internal val musicFaces = listOf("case", "spin", "cover", "vinyl")
+internal val musicFaces = listOf("case", "spin", "cover", "vinyl") + cassettes.keys
 internal val calendarFaces = listOf("classic", "blocks", "circuit", "blue", "orbit", "coral", "weekday")
 
 internal fun nextFace(faces: List<String>, current: String, step: Int) =

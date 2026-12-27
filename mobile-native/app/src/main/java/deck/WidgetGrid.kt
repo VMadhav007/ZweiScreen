@@ -182,7 +182,6 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
     val media = reading.data
     val backlight = feed("/brightness", 2500, tiles.any { it.action == "PC brightness" })
     val monitor = feed("/monitor", 3500, !vm.busy && tiles.any { presetIndex(it.action) >= 0 })
-    val images = widgetImages(tiles)
     val needsRadios = tiles.any { isRadio(it.action) }
     val haptic = LocalHapticFeedback.current
     var devices by remember { mutableStateOf<JSONObject?>(null) }
@@ -301,12 +300,14 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                 "Media library" -> "folder"
                 "Open Monitor" -> "monitor"
                 else -> radios[action]?.s("icon").orEmpty().ifBlank {
-                    if (radios[action]?.optBoolean("website") == true) "globe"
+                    if (action !in radios && preset < 0) cachedShortcutIcon(action)
+                    else if (radios[action]?.optBoolean("website") == true) "globe"
                     else monitorSymbols.getOrNull(preset) ?: shortcuts[action] ?: "grid"
                 }
             }
             val mediaTile = action == "Now playing" || action == "Open Music" || action == "Media"
             val fill = when {
+                music && face in cassettes -> Color.Transparent
                 !C.styled || mediaTile -> Color.Black
                 C.modern || C.style == AppTheme.Orange -> C.tile(index, chosen)
                 chosen -> mint
@@ -315,8 +316,9 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
             val playback = action == "Playback slider"
             val slider = playback || action == "PC brightness" || action == "PC volume"
             val styledControl = !slider && tile.widgetBackground != "default"
-            val photo = images[tile.widgetBackground]
+            val photo = widgetImage(widgetWallpapers[tile.widgetBackground], cellW * tile.w, cellH * tile.h)
             val frame = when {
+                calendar -> M.clipToBounds()
                 slider || styledControl -> {
                     val outline = if (slider && tile.radius < 0 && tile.border == 0f)
                         M.clip(CircleShape).border(1.dp, Color.White.copy(.16f), CircleShape)
@@ -340,7 +342,6 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                     M.widgetFrame(tile.radius, tile.border, hexInk(tile.borderColor) ?: Color.White,
                         if (action == "Time" || mediaTile) Color.Transparent else fill)
                 }
-                action == "Time" -> M.clipToBounds()
                 else -> M.frame(fill, C.line, clipContent = true, folded = !mediaTile, index = index)
             }
             val slotW = cellW * tile.w
@@ -386,7 +387,7 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                 Box(bounds) { MediaTile(tile, library, sources, fit = source.w == 2f && source.h == 3f) { pickMedia(tile) } }
             } else if (calendar && face != "classic") {
                 val time = kubeonTime(now.hour, now.minute, prefs["military"] == "true")
-                Box(bounds.padding(tile.border.dp).semantics {
+                Box(bounds.semantics {
                     contentDescription = "$face · ${now.toLocalDate()} · $time"
                 }.then(if (action == "Time") M.clickable { open("Time") } else M)) {
                     CalendarArtwork(face, now, time, weather)
@@ -401,7 +402,7 @@ fun WidgetGrid(tiles: List<DeckTile>, open: (String) -> Unit, pickMedia: (DeckTi
                     .alpha(clockAlpha(prefs["brightness"]?.toFloatOrNull() ?: 1f))
                     .semantics { contentDescription = "Time $time" }) {
                     val inset = tile.radius.coerceAtLeast(0f) * .00295f
-                    Box(M.fillMaxSize().padding(tile.border.dp).padding(
+                    Box(M.fillMaxSize().padding(
                         horizontal = extent.width.dp * inset, vertical = extent.height.dp * inset)) {
                         TimeWidgetDigits(time, color)
                     }

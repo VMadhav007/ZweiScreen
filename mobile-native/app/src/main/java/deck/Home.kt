@@ -48,10 +48,14 @@ fun Home(active: Boolean) {
     val saved = Pref.current["deckLayout"]
     val layout = remember(saved) { saved?.let { runCatching { parseLayout(org.json.JSONObject(it)) }.getOrNull() } }
     val pages = layout ?: nativePages.mapIndexed { i, name -> DeckPage(i, name, emptyList()) }
+    val shortcutIcons = remember(saved) {
+        saved?.let { runCatching { org.json.JSONObject(it).optJSONObject("shortcutIcons") }.getOrNull() }
+    }
+    val symbols = rememberSymbols()
     key(pages) {
         val editor = remember { mutableStateOf<CropRequest?>(null) }
         val crop = editor.value
-        CompositionLocalProvider(LocalCropEditor provides editor, LocalSymbols provides rememberSymbols()) {
+        CompositionLocalProvider(LocalCropEditor provides editor, LocalSymbols provides symbols, LocalShortcutIcons provides shortcutIcons) {
             Box(M.fillMaxSize()) {
                 // Preserve the current page and dock position without exposing controls behind the crop.
                 Box(if (crop == null) M else M.clearAndSetSemantics {}.drawWithContent {}) {

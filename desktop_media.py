@@ -1,9 +1,16 @@
 """Control Linux desktop playback and audio output."""
+import base64
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
+import tempfile
+from functools import lru_cache
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 PREFIX = "org.mpris.MediaPlayer2."
 PATH = "/org/mpris/MediaPlayer2"
@@ -75,6 +82,44 @@ def set_output_volume(value):
             audio_call(tool, "set-sink-mute", PULSE_SINK, "0")
 
 
+@lru_cache(maxsize=2)
+def _thumbnail(path, identity):
+    from PIL import Image
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as source:
+        info = os.fstat(source.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or
+                (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size) != identity):
+            return ""
+        try:
+            opened = Image.open(source, formats=("PNG", "JPEG", "WEBP"))
+        except Image.DecompressionBombError:
+            return ""
+        with opened as image:
+            if image.width * image.height > 4096 ** 2:
+                return ""
+            image.thumbnail((256, 256))
+            out = BytesIO()
+            image.convert("RGB").save(out, "JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode("ascii")
+
+
+def browser_art(player, url):
+    if not url.startswith("file:") or not player.removeprefix(PREFIX).lower().startswith(
+            ("chrome", "chromium", "brave")):
+        return url
+    try:
+        parsed = urlsplit(url)
+        path = Path(unquote(parsed.path)).resolve(strict=True)
+        if parsed.netloc or not path.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+            return ""
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 2 * 1024 * 1024:
+            return ""
+        return _thumbnail(path, (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size))
+    except (ImportError, OSError, ValueError, RuntimeError):
+        return ""
+
+
 def state():
     if not sys.platform.startswith("linux"):
         raise MediaError("PC media controls currently require a Linux desktop.")
@@ -118,7 +163,7 @@ def state():
     return dict(player=name, source=identity, status=status, track=track,
                 title=meta.get("xesam:title") or "Unknown track",
                 artist=" · ".join(artists), artists=artists, album=meta.get("xesam:album", ""),
-                art=meta.get("mpris:artUrl", ""), length=length,
+                art=browser_art(name, meta.get("mpris:artUrl", "")), length=length,
                 position=values.get("Position", 0), rate=values.get("Rate", 1), volume=values.get("Volume"),
                 previous=control and values.get("CanGoPrevious", False),
                 next=control and values.get("CanGoNext", False),

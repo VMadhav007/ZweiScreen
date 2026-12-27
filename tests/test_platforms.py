@@ -131,6 +131,37 @@ class WindowsControls(unittest.TestCase):
         with self.assertRaises(media.MediaError):
             asyncio.run(sessions.control("seek", data["player"], "stale", 1))
 
+    def test_late_chrome_thumbnail(self):
+        sessions = media.Sessions()
+        props = Record(thumbnail=None)
+        sessions.select = AsyncMock(return_value=(None, {"track": "chrome-track"}, props, None))
+        with patch.object(media.audio, "output", AsyncMock(return_value={"outputVolume": 1})), patch.object(
+                media, "thumbnail", AsyncMock(side_effect=["", "data:image/jpeg;base64,test"])) as thumbnail:
+            self.assertEqual("", asyncio.run(sessions.read())["art"])
+            props.thumbnail = object()
+            cover = asyncio.run(sessions.read())["art"]
+            self.assertTrue(cover.startswith("data:image/jpeg"))
+            self.assertEqual(cover, asyncio.run(sessions.read())["art"])
+            self.assertEqual(2, thumbnail.await_count)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "MPRIS is Linux-only")
+    def test_chrome_temp_art(self):
+        import desktop_media
+        import tempfile
+        from pathlib import Path
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        with tempfile.TemporaryDirectory() as root:
+            file = Path(root)/"cover"
+            Image.new("RGB", (640, 480), "red").save(file, "PNG")
+            url = file.as_uri()
+            cover = desktop_media.browser_art(desktop_media.PREFIX + "chromium.instance1", url)
+            self.assertTrue(cover.startswith("data:image/jpeg;base64,"))
+            self.assertLess(len(cover), 100000)
+            self.assertEqual(cover, desktop_media.browser_art(desktop_media.PREFIX + "chrome", url))
+
     def test_thumbnail_palette(self):
         try:
             from PIL import Image

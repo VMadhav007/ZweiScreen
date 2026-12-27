@@ -1,6 +1,10 @@
 package deck
 
+import android.content.res.Resources
 import android.graphics.BitmapFactory
+import java.lang.ref.WeakReference
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -14,11 +18,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 internal val widgetWallpapers = mapOf(
+    "bg3" to R.drawable.widget_bg3,
+    "bg4" to R.drawable.widget_bg4,
+    "bg5" to R.drawable.widget_bg5,
+    "bg6" to R.drawable.widget_bg6,
+    "bg7" to R.drawable.widget_bg7,
     "gingham_stars" to R.drawable.widget_gingham_stars,
     "haze" to R.drawable.widget_haze,
     "starlight" to R.drawable.widget_starlight,
@@ -41,25 +52,44 @@ internal fun widgetBackground(action: String, key: String): String = when (actio
     else -> if (key == "gingham" || key in widgetWallpapers) key else "default"
 }
 
-// Each page owns just the artwork it uses, even if many controls use the same print.
-@Composable
-internal fun widgetImages(tiles: List<DeckTile>): Map<String, ImageBitmap> {
-    return backgroundImages(remember(tiles) { tiles.map { it.widgetBackground } })
-}
+// Serialize resource decodes to bound peak memory and share live images across pages.
+// Only bundled drawable IDs are cached. Leaving a page releases its strong references.
+private val decodeLock = Mutex()
+private val decodedWidgets = mutableMapOf<Pair<Int, Int>, WeakReference<ImageBitmap>>()
+private val widgetSizes = mutableMapOf<Int, Pair<Int, Int>>()
 
-@Composable
-internal fun backgroundImages(backgrounds: List<String>): Map<String, ImageBitmap> {
-    val resources = LocalContext.current.resources
-    val keys = remember(backgrounds) { backgrounds.distinct().filter { it in widgetWallpapers } }
-    if (keys.isEmpty()) return emptyMap()
-    val images by produceState<Map<String, ImageBitmap>>(emptyMap(), keys) {
-        value = withContext(Dispatchers.IO) {
-            keys.associateWith { key ->
-                BitmapFactory.decodeResource(resources, widgetWallpapers.getValue(key)).asImageBitmap()
+private suspend fun widgetBitmap(resources: Resources, id: Int, width: Int, height: Int) =
+    withContext(Dispatchers.IO) {
+        decodeLock.withLock {
+            val options = BitmapFactory.Options()
+            val (w, h) = widgetSizes.getOrPut(id) {
+                options.inJustDecodeBounds = true
+                BitmapFactory.decodeResource(resources, id, options)
+                options.inJustDecodeBounds = false
+                options.outWidth to options.outHeight
             }
+            var sample = 1
+            while (w / (sample * 2) >= width.coerceAtLeast(1) &&
+                   h / (sample * 2) >= height.coerceAtLeast(1)) sample *= 2
+            options.inSampleSize = sample
+            val key = id to options.inSampleSize.coerceAtLeast(1)
+            decodedWidgets[key]?.get() ?: BitmapFactory.decodeResource(resources, id, options)
+                .asImageBitmap().also { decodedWidgets[key] = WeakReference(it) }
         }
     }
-    return images
+
+@Composable
+internal fun widgetImage(id: Int?, width: Dp, height: Dp): ImageBitmap? {
+    if (id == null) return null
+    val resources = LocalContext.current.resources
+    val density = LocalDensity.current
+    val w = with(density) { width.roundToPx() }
+    val h = with(density) { height.roundToPx() }
+    return key(id) {
+        produceState<ImageBitmap?>(null, w, h) {
+            value = widgetBitmap(resources, id, w, h)
+        }.value
+    }
 }
 
 internal val controlInk = Color(0xff293140)
@@ -96,7 +126,7 @@ internal fun Modifier.controlPattern(photo: ImageBitmap?, slider: Boolean): Modi
 
 internal fun controlColor(background: String) = when (background) {
     "ripple", "clouds", "cherries", "plaid_stars", "star_spiral", "daisy_check",
-    "pink_cherries", "citrus_berry" -> controlInk
+    "pink_cherries", "citrus_berry", "bg4", "bg5", "bg6", "bg7" -> controlInk
     else -> Color.White
 }
 

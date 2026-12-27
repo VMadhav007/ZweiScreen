@@ -7,7 +7,8 @@ import org.junit.Test
 class WidgetStyleTest {
     @Test fun faceCyclesAndWeather() {
         assertEquals("spin", nextFace(musicFaces, "case", 1))
-        assertEquals("vinyl", nextFace(musicFaces, "case", -1))
+        assertEquals("cassette_4", nextFace(musicFaces, "vinyl", 1))
+        assertEquals("cassette_7", nextFace(musicFaces, "case", -1))
         assertEquals("classic", nextFace(calendarFaces, "weekday", 1))
         assertEquals(Weather(-3, 71, "7:45"), weatherData(JSONObject("""{"current":{"temperature_2m":-3.2,"weather_code":71},"daily":{"sunrise":["2026-12-23T07:45"]}}""")))
         for (day in java.time.DayOfWeek.values()) assertEquals(day.name.lowercase(), weekdayLines(day.name.lowercase()).joinToString(""))

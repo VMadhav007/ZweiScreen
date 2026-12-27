@@ -268,13 +268,11 @@ private fun Flip(text: String, h: Dp, color: Color, motion: Boolean) {
     }
     Box(
         M.size(h * 1.05f, h)
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, C.line, RoundedCornerShape(14.dp)),
+            .clip(RoundedCornerShape(14.dp)),
         Alignment.Center,
     ) {
         @Composable
         fun plate(top: Boolean, number: String, moving: Boolean) {
-            val surface = if (top) C.raised else C.panel
             // Both halves share the same full-size text layout and hinge, even at odd pixel heights.
             Box(
                 M.matchParentSize()
@@ -289,7 +287,6 @@ private fun Flip(text: String, h: Dp, color: Color, motion: Boolean) {
                     .drawWithContent {
                         val mid = size.height / 2
                         clipRect(top = if (top) 0f else mid, bottom = if (top) mid else size.height) {
-                            drawRect(surface)
                             this@drawWithContent.drawContent()
                             if (flipping) {
                                 val a = angle.value / 90f

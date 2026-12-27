@@ -52,6 +52,17 @@
         Expand-Archive -LiteralPath $zip -DestinationPath $temp.FullName -Force
         $source = Join-Path $temp.FullName 'ZweiScreen-Bridge'
         if (!(Test-Path "$source\install-windows.cmd")) { throw 'Unexpected bridge archive layout.' }
+        $art = Join-Path $source 'mobile-native\app\src\main\res\drawable-nodpi'
+        $assets = @(4..7 | ForEach-Object { "cassette_$_.webp" })
+        $assets += @(3..7 | ForEach-Object { "widget_bg$_.webp" })
+        foreach ($asset in $assets) {
+            if ((Get-Item -LiteralPath (Join-Path $art $asset)).Length -le 0) {
+                throw "Incomplete bridge archive: $asset"
+            }
+        }
+        if (Test-Path "$dest\zweiscreen.py") {
+            Write-Host "Updating $dest in place. Settings and pairing will be kept."
+        }
         if (!(Has-Python)) { Require-Tool 'Python.Python.3.12' 'Python 3.12 x64 with the py launcher' }
         if (!(Get-Command adb.exe -ErrorAction SilentlyContinue)) { Require-Tool 'Google.PlatformTools' 'Android Platform Tools (adb)' }
         if (!(Has-Python) -or !(Get-Command adb.exe -ErrorAction SilentlyContinue)) {

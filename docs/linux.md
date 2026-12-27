@@ -14,6 +14,8 @@ curl -fsSL https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.sh
 2. On Android 10 or newer, tap **Settings → About phone → Build number** seven times. Enable **USB debugging** in **Developer options**. Choose **Y** to install the app, connect one unlocked phone by USB and accept the debugging prompt.
 3. Choose **Y** to start at sign-in or **N** to keep the bridge running in this terminal. Open ZweiScreen on your phone. The [editor](http://127.0.0.1:8766/) opens on your PC. Once the phone shows PC readings, unplug USB to try Wi-Fi on the same trusted network.
 
+**Upgrading from 1.7.17 or later?** Run the quick setup command again. Choose **Y** for the USB update if the phone still needs the new APK, or **N** if you already updated it. Choose **Y** to keep automatic startup. Refresh any open editor tab with **Ctrl+Shift+R**.
+
 Rerun the command to update or repair the installation in `~/.local/share/ZweiScreen`. Settings and pairing are kept. Stop any manual bridge first. If you installed in another folder, run `python3 startup.py --remove` there first. If Terminal says `curl: command not found`, run `sudo apt update && sudo apt install curl` and retry.
 
 To uninstall the quick setup, run `cd ~/.local/share/ZweiScreen && python3 startup.py --remove` before deleting the installation folder. If using manual mode, press **Ctrl+C** first.
