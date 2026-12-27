@@ -140,6 +140,69 @@ def android(tmp, meta):
         print('Android update skipped:', exc)
 
 
+# Keep the Debian identifiers in existing release ZIPs as the common vocabulary.
+# Values are tuples because a feature can require multiple native packages.
+def linux_packages(requirements):
+    release = platform.freedesktop_os_release()
+    ids = {release.get('ID'), *release.get('ID_LIKE', '').split()}
+    mapping = {}
+    if ids & {'debian', 'ubuntu'}:
+        install = ['apt-get', 'install', '--no-install-recommends', '-y']
+        query = ['dpkg-query', '-W', '-f=${db:Status-Status}']
+        mapping['adb'] = ('adb', 'android-sdk-platform-tools-common')
+        requirements.add('python3-venv')
+    elif 'arch' in ids:
+        install = ['pacman', '-S', '--needed']
+        query = ['pacman', '-Q']
+        mapping = {
+            'python3-cryptography': ('python-cryptography',),
+            'python3-gi': ('python-gobject',),
+            'python3-pil': ('python-pillow',),
+            'python3-yaml': ('python-yaml',),
+            'gir1.2-nm-1.0': ('libnm',),
+            'pulseaudio-utils': ('libpulse',),
+            'bluez': ('bluez', 'bluez-utils'),
+            'adb': ('android-tools', 'android-udev'),
+        }
+    elif 'fedora' in ids:
+        install = ['dnf', 'install', '--setopt=install_weak_deps=False', '-y']
+        query = ['rpm', '-q']
+        mapping = {
+            'python3-gi': ('python3-gobject',),
+            'python3-pil': ('python3-pillow',),
+            'python3-yaml': ('python3-pyyaml',),
+            'gir1.2-nm-1.0': ('NetworkManager-libnm',),
+            'adb': ('android-tools',),
+        }
+    elif ids & {'suse', 'opensuse', 'opensuse-leap', 'opensuse-tumbleweed'}:
+        install = ['zypper', '--non-interactive', 'install', '--no-recommends']
+        query = ['rpm', '-q']
+        flavor = f'python{sys.version_info.major}{sys.version_info.minor}'
+        mapping = {
+            'python3-cryptography': (flavor + '-cryptography',),
+            'python3-gi': (flavor + '-gobject',),
+            'python3-pil': (flavor + '-Pillow',),
+            'python3-yaml': (flavor + '-PyYAML',),
+            'gir1.2-nm-1.0': ('typelib-1_0-NM-1_0',),
+            'adb': ('android-tools',),
+        }
+    else:
+        raise RuntimeError('Unsupported Linux package manager. See the manual Linux guide.')
+
+    if not shutil.which('adb'):
+        requirements.add('adb')
+    packages = {package for name in requirements for package in mapping.get(name, (name,))}
+    missing = []
+    for package in sorted(packages):
+        result = subprocess.run([*query, package], capture_output=True, text=True)
+        if result.returncode or (query[0] == 'dpkg-query' and result.stdout != 'installed'):
+            missing.append(package)
+    if missing:
+        if not ask(f"Install missing packages with {install[0]}: {' '.join(missing)}?"):
+            raise RuntimeError('Missing desktop dependencies')
+        subprocess.run(['sudo', *install, *missing], check=True)
+
+
 def dependencies(stage, old):
     req = stage / f'requirements-{SYSTEM}.txt'
     def normalized(path):
@@ -186,16 +249,7 @@ def dependencies(stage, old):
                 continue
         else:
             packages.discard('ddcutil')
-        packages.add('python3-venv')
-        if not shutil.which('adb'):
-            packages.update(['adb', 'android-sdk-platform-tools-common'])
-        missing = [p for p in packages if subprocess.run(
-            ['dpkg-query', '-W', '-f=${db:Status-Status}', p], capture_output=True,
-            text=True).stdout != 'installed']
-        if missing:
-            if not ask('Install missing packages with apt: ' + ' '.join(missing) + '?'):
-                raise RuntimeError('Missing desktop dependencies')
-            subprocess.run(['sudo', 'apt-get', 'install', '--no-install-recommends', '-y', *missing], check=True)
+        linux_packages(packages)
     elif not shutil.which('adb'):
         if not ask('Install Android Platform Tools with winget?'):
             raise RuntimeError('ADB is required for automatic USB support')

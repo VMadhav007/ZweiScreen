@@ -1,14 +1,16 @@
 # Install ZweiScreen on Linux
 
-These steps use Ubuntu 24.04 or Debian 12 with a graphical desktop and systemd. GNOME supports the trackpad. Other desktops may have fewer controls. You'll need an Android 10 or newer phone, internet access for setup and a USB data cable. The **bridge** runs on your PC and sends readings to the phone.
+Quick setup targets Ubuntu, Debian, Fedora, Arch Linux and openSUSE with a graphical desktop, systemd and system Python 3.11 or newer. GNOME supports the trackpad. Other desktops may have fewer controls. You'll need an Android 10 or newer phone, internet access for setup and a USB data cable. The **bridge** runs on your PC and sends readings to the phone.
 
 ### Linux quick setup
 
-On **Ubuntu 24.04 or Debian 12** with a systemd desktop, open Terminal (**Ctrl+Alt+T** on Ubuntu). [Review the script](https://github.com/VMadhav007/ZweiScreen/blob/main/setup.sh), then paste this command as your regular user and press Enter.
+Open Terminal (**Ctrl+Alt+T** on Ubuntu). [Review the script](https://github.com/VMadhav007/ZweiScreen/blob/main/setup.sh), then paste this command as your regular user and press Enter.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.sh | bash
 ```
+
+Setup reads `/etc/os-release` and checks installed packages before requesting sudo. It uses APT on Ubuntu and Debian, DNF on Fedora, Pacman on Arch and Zypper on openSUSE. Use a current, package-managed desktop installation. Immutable variants such as Fedora Silverblue and openSUSE Aeon need separate setup. On Arch, keep the system fully updated before installing new packages. On openSUSE, the default system Python must be 3.11 or newer.
 
 Approve missing dependencies when prompted. Choose whether to start at sign-in. The bridge runs in the background and the [editor](http://127.0.0.1:8766/) opens on first install.
 
@@ -19,6 +21,8 @@ Android is optional. To install or update it, enable USB debugging and connect o
 See [management commands, paths and uninstall options](desktop-installation.md). The instructions below are for manual ZIP installations only.
 
 ## Manual installation
+
+The manual package commands below are for Debian and Ubuntu. On Fedora, Arch and openSUSE, use quick setup above for distribution-specific dependencies.
 
 ## 1. Get the app and bridge
 

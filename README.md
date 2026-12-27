@@ -33,7 +33,7 @@ Open **Lyrics** in the music player to follow synchronized words across the scre
 You need Android 10 or later, a USB data cable, and a supported desktop. Choose the setup guide for your PC.
 
 - [Windows 10 or 11](docs/windows.md)
-- [Ubuntu or Debian](docs/linux.md)
+- [Linux — Ubuntu, Debian, Fedora, Arch and openSUSE](docs/linux.md)
 
 Both guides include quick setup and manual installation. The installers download the [latest published release](https://github.com/VMadhav007/ZweiScreen/releases/latest). To build the Android app from this branch, see [Android build instructions](mobile-native/README.md#build-and-sign).
 

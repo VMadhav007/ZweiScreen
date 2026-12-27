@@ -10,7 +10,7 @@ Use the same command for first install, updates and optional phone installation.
 irm https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.ps1 | iex
 ```
 
-**Ubuntu 24.04 or Debian 12** in a graphical user session
+**Ubuntu, Debian, Fedora, Arch Linux or openSUSE** in a graphical user session
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.sh | bash
@@ -80,7 +80,7 @@ These comparable runtime totals exclude dependency environments and generated fi
 
 The old packager already excluded the APK and most Android source. Removed tests, guides, setup scripts, unused Android glyphs and notices for absent fonts, and the opposite OS backend and launchers. Retained navigation, world data, editor and widget art, Geist and Kubeon fonts, and applicable licenses. The common asset payload dominates the ZIP. No delta system was added.
 
-Linux drops the unzip requirement and uses a dedicated no-pip environment with distro site packages for GI, cryptography, Pillow and YAML. NetworkManager bindings, Bluetooth tools, PulseAudio utilities and DDC tools depend on host capabilities. If hardware is added later, install the corresponding tool from `requirements-linux.txt` as needed. Windows retains psutil, pywin32, pycaw, cryptography, Pillow, YAML and WinRT projections including GATT and RFCOMM return types. No unproven transitive dependency was pruned. PyInstaller onedir would ship another interpreter and require hooks for dynamic Windows providers. Inno Setup could supply a branded installer executable but adds a second deployment path. Neither was adopted or benchmarked. Task Manager can still show pythonw.exe.
+Linux drops the unzip requirement and uses a dedicated no-pip environment with distro site packages for GI, cryptography, Pillow and YAML. NetworkManager bindings, Bluetooth tools, PulseAudio utilities and DDC tools depend on host capabilities. If hardware is added later, install the corresponding native tool as needed. The installer maps the Debian package identifiers in `requirements-linux.txt` to the distribution’s package names. Windows retains psutil, pywin32, pycaw, cryptography, Pillow, YAML and WinRT projections including GATT and RFCOMM return types. No unproven transitive dependency was pruned. PyInstaller onedir would ship another interpreter and require hooks for dynamic Windows providers. Inno Setup could supply a branded installer executable but adds a second deployment path. Neither was adopted or benchmarked. Task Manager can still show pythonw.exe.
 
 ## Verification and limits
 
