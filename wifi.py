@@ -14,6 +14,8 @@ import threading
 from contextlib import contextmanager, ExitStack
 from http.server import ThreadingHTTPServer
 
+# ADB can outlive the bridge. Never let its server pin the Windows app directory.
+ADB_CWD = Path.home() if os.name == "nt" else None
 PORT = 8767
 ROOT = Path.home() / ".zweiscreen" / "wifi"
 NETWORKS = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
@@ -72,7 +74,7 @@ def pair(adb, serial):
     # Keep credentials off the PC command line. All fields use shell-safe alphabets.
     command = ("content call --uri content://com.vmadhav007.phonedeck.nativeapp.pair "
                f"--method pair --arg '{key},{der},{local_ip()}'\n")
-    result = subprocess.run([*adb, "shell", "-T", "sh"], input=command.encode("ascii"),
+    result = subprocess.run([*adb, "shell", "-T", "sh"], cwd=ADB_CWD, input=command.encode("ascii"),
                             capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=10)
     if b"paired=true" not in result.stdout:
         print("Wi-Fi pairing unavailable. Install ZweiScreen 1.3 or newer.", flush=True)

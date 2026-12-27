@@ -28,7 +28,7 @@ def switch(stack, bridge, serial, automatic):
     if serial:
         adb = ["adb", "-d"]
         endpoint = f"tcp:{bridge.server_port}"
-        subprocess.run([*adb, "reverse", endpoint, endpoint], capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        subprocess.run([*adb, "reverse", endpoint, endpoint], cwd=wifi.ADB_CWD, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                        check=True, timeout=4)
         print("ZweiScreen USB connected.", flush=True)
         if automatic:
@@ -54,7 +54,7 @@ def maintain_connection(bridge, automatic=True):
             delay = 1
             while not stopped.is_set():
                 try:
-                    subprocess.run(["adb", "start-server"], capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, timeout=8)
+                    subprocess.run(["adb", "start-server"], cwd=wifi.ADB_CWD, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, timeout=8)
                     with socket.create_connection(("127.0.0.1", 5037), timeout=4) as sock:
                         sockets.add(sock)
                         try:

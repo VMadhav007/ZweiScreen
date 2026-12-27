@@ -126,16 +126,18 @@ def android(tmp, meta):
     if not ask('Install or update Android over USB? Connect one authorized phone first.'):
         return
     adb = ['adb', '-d']
+    # ADB may start a persistent server even for a package query.
+    options = {'cwd': HOME} if WIN and Path.cwd().is_relative_to(ROOT) else {}
     try:
         info = subprocess.check_output(adb + ['shell', 'dumpsys', 'package',
-            'com.vmadhav007.phonedeck.nativeapp'], text=True, timeout=15)
+            'com.vmadhav007.phonedeck.nativeapp'], text=True, timeout=15, **options)
         match = re.search(r'\bversionCode=(\d+)', info)
         if match and int(match[1]) >= meta['android']:
             print('Android is current or newer. Skipping APK.')
             return
         version = meta['version']
         apk = verified(tmp, version, f'ZweiScreen-{version}.apk')
-        subprocess.run(adb + ['install', '-r', apk], check=True, timeout=180)
+        subprocess.run(adb + ['install', '-r', apk], check=True, timeout=180, **options)
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         print('Android update skipped:', exc)
 
