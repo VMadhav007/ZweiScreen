@@ -47,7 +47,8 @@ internal fun CalendarArtwork(face: String, now: ZonedDateTime, time: String, wea
 
 private class CalendarPainter(val template: Bitmap?) {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val heavy = Typeface.create(Typeface.DEFAULT, 900, false)
+    private val heavy = if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, 900, false)
+        else Typeface.create("sans-serif-black", Typeface.NORMAL)
     private val regular = Typeface.create("sans-serif", Typeface.NORMAL)
     private val narrow = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
     private val blue = 0xff0085ff.toInt()

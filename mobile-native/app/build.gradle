@@ -11,10 +11,10 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'com.vmadhav007.phonedeck.nativeapp'
-        minSdk 29
+        minSdk 26
         targetSdk 35
-        versionCode 52
-        versionName '1.7.20'
+        versionCode 53
+        versionName '1.7.21'
     }
     signingConfigs {
         localRelease {
@@ -50,6 +50,10 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0'
     implementation 'androidx.datastore:datastore-preferences:1.1.7'
+    // Animated GIF and WebP on Android 8, before platform ImageDecoder.
+    implementation('com.github.penfeizhou.android.animation:gif:3.0.5') { exclude group: 'androidx.appcompat' }
+    implementation('com.github.penfeizhou.android.animation:awebp:3.0.5') { exclude group: 'androidx.appcompat' }
+    implementation 'androidx.vectordrawable:vectordrawable-animated:1.1.0'
     implementation 'androidx.media3:media3-exoplayer:1.6.1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     testImplementation 'junit:junit:4.13.2'

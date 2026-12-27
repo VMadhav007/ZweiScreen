@@ -3,7 +3,6 @@ package deck
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.media.MediaMetadataRetriever
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -22,10 +21,12 @@ internal fun wallpaperKey(id: String): String {
 
 private fun poster(file: File): String {
     val image = if (file.name.startsWith("v")) {
-        MediaMetadataRetriever().use { video ->
+        withRetriever { video ->
             video.setDataSource(file.path)
-            requireNotNull(video.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 800, 800))
+            requireNotNull(video.posterFrame(800, 800))
         }
+    } else if (android.os.Build.VERSION.SDK_INT < 28) {
+        legacyBitmap(file, 800)
     } else {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

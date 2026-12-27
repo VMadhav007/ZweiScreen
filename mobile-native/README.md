@@ -1,10 +1,10 @@
 # ZweiScreen
 
-ZweiScreen uses Kotlin and Jetpack Compose on Android 10 or later. The package name is `com.vmadhav007.phonedeck.nativeapp`. The installation ID stays the same so signed updates retain settings and media. Connect the phone to the desktop bridge with a USB data cable and authorize debugging.
+ZweiScreen uses Kotlin and Jetpack Compose on Android 8.0 (API 26) or later. The package name is `com.vmadhav007.phonedeck.nativeapp`. The installation ID stays the same so signed updates retain settings and media. Connect the phone to the desktop bridge with a USB data cable and authorize debugging.
 
 See the [setup guide](../docs/guide.md) for USB and desktop controls. Allow notifications for timers and alarms. On Android 12 and later, enable Alarms & reminders for precise delivery. Reopen the app and reschedule alarms after a reboot.
 
-The signed release pairs over authorized USB. Unplug to use the same private Wi-Fi network and reconnect for USB priority. See [automatic connection setup](../README.md#automatic-usb-and-wi-fi).
+The signed release pairs over authorized USB. Unplug to use the same private Wi-Fi network and reconnect for USB priority. See [automatic connection setup](../README.md#connect-your-phone).
 
 ## Controls
 

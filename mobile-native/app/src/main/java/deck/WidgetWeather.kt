@@ -46,7 +46,7 @@ private suspend fun nearby(context: Context): String? {
             val cancel = CancellationSignal()
             result.invokeOnCancellation { cancel.cancel() }
             LocationManagerCompat.getCurrentLocation(manager, LocationManager.NETWORK_PROVIDER,
-                cancel, context.mainExecutor) { location ->
+                cancel, androidx.core.content.ContextCompat.getMainExecutor(context)) { location ->
                 result.resume(location?.let { coords(it.latitude, it.longitude) })
             }
         }

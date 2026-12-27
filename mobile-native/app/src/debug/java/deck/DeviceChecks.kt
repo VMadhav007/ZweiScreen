@@ -31,6 +31,11 @@ class DeviceChecks : Instrumentation() {
     override fun onStart() {
         val report = Bundle()
         try {
+            if (args.getString("legacyMedia") == "true") {
+                checkLegacyMedia(report)
+                finish(-1, report)
+                return
+            }
             if (args.getString("grid") == "true") {
                 checkGrid(report)
                 finish(-1, report)
@@ -123,6 +128,36 @@ class DeviceChecks : Instrumentation() {
             report.putString("failure", e.stackTraceToString().take(1200))
         }
         finish(if (report.containsKey("failure")) 0 else -1, report)
+    }
+
+    // Exercise Oreo decoders even on newer test phones, without starting the bridge.
+    private fun checkLegacyMedia(report: Bundle) {
+        check(targetContext.packageName.endsWith(".qa"))
+        val file = File(targetContext.cacheDir, "media-check")
+        val size = androidx.compose.ui.unit.IntSize.Zero
+        for (format in listOf("gif", "webp")) {
+            targetContext.assets.open("test.$format").use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            }
+            val still = legacyBitmap(file, 4)
+            check(still.width == 4 && still.height == 4)
+            still.recycle()
+            val drawable = legacyDrawable(targetContext.resources, file, size, false, 1f, 8, true)
+            check(drawable is com.github.penfeizhou.animation.FrameAnimationDrawable<*>)
+            val decoder = drawable.frameSeqDecoder
+            check(decoder.frameCount == 2)
+            check(decoder.getFrameBitmap(1) != null)
+            report.putString(format, "OK")
+        }
+        val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+        android.media.ExifInterface(file.path).apply {
+            setAttribute(android.media.ExifInterface.TAG_ORIENTATION, "6")
+            saveAttributes()
+        }
+        val rotated = legacyBitmap(file, 20)
+        check(rotated.width == 10 && rotated.height == 20)
+        report.putString("rotatedJPEG", "OK")
     }
 
     private fun checkGrid(report: Bundle) {

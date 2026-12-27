@@ -2,7 +2,7 @@
 
 **Supported desktops** · Ubuntu, Debian, Fedora, Arch Linux and openSUSE with systemd and system Python 3.11 or newer.
 
-You’ll need internet access, an Android 10 or newer phone and a USB data cable.
+You’ll need internet access, a phone running Android 8.0 or later and a USB data cable.
 
 **Choose one method** · [Automatic setup](#automatic-setup) · [Manual ZIP installation](#manual-installation)
 
@@ -28,6 +28,8 @@ Approve any missing tools and choose whether ZweiScreen should start when you si
 
 - **Install over USB** — Enable **USB debugging** in Android **Developer options**. Connect one unlocked phone, accept the debugging prompt and say yes to the installer.
 - **Install the APK yourself** — Skip the USB installation prompt. On your phone, open the [latest release](https://github.com/VMadhav007/ZweiScreen/releases/latest), expand **Assets** and tap **ZweiScreen-…apk**. Open the download and tap **Install**. If prompted, temporarily allow installs from your browser, then turn that permission off again.
+
+**Android 8 or 9** requires ZweiScreen **v1.7.21 or later**. If setup offers an older APK, skip that step and use the [Android APK button](../README.md#manual-downloads).
 
 ### 3. Check the connection
 

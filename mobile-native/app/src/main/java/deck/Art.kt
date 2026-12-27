@@ -5,6 +5,7 @@
 
 package deck
 
+import android.os.Build
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.media.MediaMetadataRetriever
@@ -57,10 +58,12 @@ private fun artDir(ctx: android.content.Context) = File(ctx.filesDir, "art")
 
 internal fun validateArt(file: File, video: Boolean) {
     if (video) {
-        MediaMetadataRetriever().use {
+        withRetriever {
             it.setDataSource(file.path)
             require(it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes")
         }
+    } else if (Build.VERSION.SDK_INT < 28) {
+        legacyBitmap(file, 16).recycle()
     } else {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
             decoder.setTargetSize(16, 16)
@@ -331,7 +334,7 @@ internal fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpape
     var posterReady by remember(id) { mutableStateOf(false) }
     var covered by remember(id, play, fit) { mutableStateOf(false) }
     val drawable by
-        produceState<android.graphics.drawable.Drawable?>(null, id, thumb, frame, zoom, fit) {
+        produceState<android.graphics.drawable.Drawable?>(null, id, thumb, frame, zoom, fit, Build.VERSION.SDK_INT < 28 && play) {
             // Keep the current frame visible while a larger shared crop decodes.
             if (!muted) value = null
             value =
@@ -341,7 +344,7 @@ internal fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpape
                                 if (thumb) 210
                                 else ctx.resources.displayMetrics.widthPixels.coerceAtLeast(720)
                             if (movie)
-                                MediaMetadataRetriever().use { r ->
+                                withRetriever { r ->
                                     r.setDataSource(file.path)
                                     val w =
                                         r.extractMetadata(
@@ -356,13 +359,11 @@ internal fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpape
                                     val target = decodeSize(IntSize(w.coerceAtLeast(1), h.coerceAtLeast(1)),
                                         frame, fit, zoom, limit)
                                     val bitmap =
-                                        r.getScaledFrameAtTime(
-                                            0,
-                                            MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                                            target.width, target.height,
-                                        )
+                                        r.posterFrame(target.width, target.height)
                                     android.graphics.drawable.BitmapDrawable(ctx.resources, bitmap)
                                 }
+                            else if (Build.VERSION.SDK_INT < 28)
+                                legacyDrawable(ctx.resources, file, frame, fit, zoom, limit, play)
                             else
                                 ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) {
                                     decoder,
@@ -393,9 +394,10 @@ internal fun Artwork(id: String, play: Boolean, thumb: Boolean = false, wallpape
                 if (it.drawable !== image) it.setImageDrawable(image)
             }
             DisposableEffect(image, play) {
-                val animation = image as? AnimatedImageDrawable
+                val animation = image as? android.graphics.drawable.Animatable
                 if (play) {
-                    animation?.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    if (Build.VERSION.SDK_INT >= 28 && image is AnimatedImageDrawable)
+                        image.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
                     animation?.start()
                 }
                 onDispose { animation?.stop() }

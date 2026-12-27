@@ -2,7 +2,7 @@
 
 Turn an Android phone into a control panel for your Windows or Linux PC. Launch an app, skip a track, or check what's using your memory without leaving the window you're working in. Connect over USB or Wi-Fi.
 
-**[Install](#installation)** · [Connect](#connect-your-phone) · [Screenshots](#on-your-phone) · [Customize](#customize-your-phone) · [Resource use](#resource-use) · [Uninstall](#uninstall)
+**[Install](#installation)** · [Connect](#connect-your-phone) · [Screenshots](#on-your-phone) · [Customize](#customize-your-phone) · [Resource use](#resource-use)
 
 [![ZweiScreen on a desk beside a PC, showing the clock, music player, shortcuts and system controls. Download the launch film.](docs/showcase/launch.jpg)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.17/ZweiScreen-Launch-v3.mp4)
 
@@ -10,7 +10,7 @@ Turn an Android phone into a control panel for your Windows or Linux PC. Launch 
 
 ## Installation
 
-You’ll need Android 10 or later, a USB data cable and internet access. Choose **one** setup method.
+You’ll need Android 8.0 or later, a USB data cable and internet access. Choose **one** setup method.
 
 ### Automatic setup (recommended)
 
@@ -22,11 +22,11 @@ Open your PC’s guide and paste one command. Setup can install the Android app 
 
 ### Manual downloads
 
-[![Download Windows ZIP](https://img.shields.io/badge/Download%20Windows%20ZIP-1265B0?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-windows-1.7.20.zip) [![Download Linux ZIP](https://img.shields.io/badge/Download%20Linux%20ZIP-994016?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-linux-1.7.20.zip) [![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-147450?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-1.7.20.apk)
+[![Download Windows ZIP](https://img.shields.io/badge/Download%20Windows%20ZIP-1265B0?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-windows-1.7.20.zip) [![Download Linux ZIP](https://img.shields.io/badge/Download%20Linux%20ZIP-994016?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-linux-1.7.20.zip) [![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-147450?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.21/ZweiScreen-1.7.21.apk)
 
-These buttons download **v1.7.20** directly. For newer versions, check [GitHub Releases](https://github.com/VMadhav007/ZweiScreen/releases/latest). Use the same release for your PC and phone.
+The **Android v1.7.21** APK supports Android 8.0 and later. The Windows and Linux buttons download the **v1.7.20** desktop bridge. [All releases](https://github.com/VMadhav007/ZweiScreen/releases)
 
-**Manual guides** · [Windows 10 22H2 or 11 (x64)](docs/windows.md#manual-installation) · [Linux (Debian or Ubuntu)](docs/linux.md#manual-installation)
+**Manual setup and uninstall instructions** · [Windows 10 22H2 or 11 (x64)](docs/windows.md#manual-installation) · [Linux (Debian or Ubuntu)](docs/linux.md#manual-installation)
 
 [Desktop commands and install locations](docs/desktop-installation.md) · [Build Android from source](mobile-native/README.md#build-and-sign)
 
@@ -71,55 +71,6 @@ Open the [local editor](http://127.0.0.1:8766/) on the PC while the bridge is ru
 ZweiScreen is designed to stay lightweight on **Linux and Windows**. The bridge transfers media files on manual refresh and loads editor previews on demand.
 
 In a 15-second **Windows** sample, the two processes together used **93 MiB of RAM** and averaged **0.04% of total CPU**. The highest three-second interval was **0.07%**. Phone connectivity and playback were unverified during the sample. No comparable Linux measurement is available here.
-
-## Uninstall
-
-Choose the method you installed with. Run commands as your regular desktop user. If you started a bridge in a terminal, stop it with **Ctrl+C** first.
-
-| Installation method | Windows | Linux |
-| :--- | :--- | :--- |
-| Quick install | [PowerShell](#windows-quick-install) | [Terminal](#linux-quick-install) |
-| Manual ZIP | [PowerShell in the bridge folder](#windows-manual-zip) | [Terminal in the bridge folder](#linux-manual-zip) |
-
-### Quick install
-
-Run from any folder. Quick uninstall keeps your desktop settings and pairing data. To delete those too, review the [purge options](docs/desktop-installation.md) first. Other installations may share that data.
-
-#### Windows quick install
-
-```powershell
-py -3.12 "$env:LOCALAPPDATA\ZweiScreen\app\manage.py" uninstall
-```
-
-You can also uninstall **ZweiScreen** from **Settings → Apps**.
-
-#### Linux quick install
-
-```bash
-/usr/bin/python3 "${XDG_DATA_HOME:-$HOME/.local/share}/ZweiScreen/app/manage.py" uninstall
-```
-
-If setup migrated an existing installation in `~/.local/share/ZweiScreen`, use that location even with a custom `XDG_DATA_HOME`.
-
-### Manual ZIP
-
-Open the **original extracted bridge folder** and run the matching command below to remove automatic startup. After it succeeds, close the terminal and delete the extracted bridge folder.
-
-#### Windows manual ZIP
-
-```powershell
-.\install-windows.cmd --remove
-```
-
-#### Linux manual ZIP
-
-```bash
-python3 startup.py --remove
-```
-
-### Android and shared tools
-
-Uninstall **ZweiScreen** separately on your phone. Turn off **USB debugging** if you no longer need it. Desktop removal leaves Python, ADB and system packages installed.
 
 ## License
 
