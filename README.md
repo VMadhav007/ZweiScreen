@@ -1,6 +1,11 @@
+
+
+
 # ZweiScreen
 
 Turn an Android phone into a control panel for your Windows or Linux PC. Launch an app, skip a track, or check what's using your memory without leaving the window you're working in. Connect over USB or Wi-Fi.
+
+https://github.com/user-attachments/assets/bf16cd9a-1e6d-4959-ac5c-0c54742bbb95
 
 **[Install](#installation)** · [Connect](#connect-your-phone) · [Screenshots](#on-your-phone) · [Customize](#customize-your-phone) · [Resource use](#resource-use)
 
