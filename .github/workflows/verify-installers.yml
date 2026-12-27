@@ -1,0 +1,40 @@
+name: Published installers
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+        description: Release version without v
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    env:
+      ZWEISCREEN_VERIFY_ONLY: '1'
+      ZWEISCREEN_RELEASE_TOKEN: ${{ github.token }}
+      EXPECTED: ${{ inputs.version || github.event.release.tag_name }}
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify Linux one-liner
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          curl -fsSL https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.sh | bash | tee result.txt
+          grep -Fx "Verified ZweiScreen-Bridge-linux-${EXPECTED#v}.zip" result.txt
+      - name: Verify Windows one-liner
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $version = $env:EXPECTED.TrimStart('v')
+          irm https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/setup.ps1 | iex | Tee-Object -Variable result
+          if ($result -notcontains "Verified ZweiScreen-Bridge-windows-$version.zip") { throw 'Unexpected release' }

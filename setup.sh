@@ -2,6 +2,7 @@
 (
 set -euo pipefail
 [[ $(uname -s) == Linux ]] || exit 1
+if [[ ${ZWEISCREEN_VERIFY_ONLY:-} == 1 ]]; then set -- --verify-only; fi
 if [[ ${1:-} != --verify-only ]]; then
     (( EUID != 0 )) || { echo 'Run as your desktop user.' >&2; exit 1; }
     exec </dev/tty

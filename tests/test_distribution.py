@@ -248,7 +248,7 @@ class ShellTests(unittest.TestCase):
             with patch.dict(sys.modules, modules), patch.object(sys, 'argv', [str(script), 'install']):
                 runpy.run_path(str(script))
                 self.assertEqual(shell.CreateShortcut.call_count, 5)
-                icon = str(app / 'zweiscreen.ico')
+                icon = str(app.resolve() / 'zweiscreen.ico')
                 self.assertEqual(shell.CreateShortcut.return_value.IconLocation, icon + ',0')
                 values = {call.args[1]: call.args[4] for call in registry.SetValueEx.call_args_list}
                 self.assertEqual(values['DisplayIcon'], icon)

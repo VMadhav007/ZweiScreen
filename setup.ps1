@@ -27,7 +27,8 @@
         foreach ($file in 'manage.py','distribution.py') {
             Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri "https://raw.githubusercontent.com/VMadhav007/ZweiScreen/main/$file" -OutFile (Join-Path $tmp.FullName $file)
         }
-        & $python -E -s (Join-Path $tmp.FullName 'manage.py') install
+        $action = if ($env:ZWEISCREEN_VERIFY_ONLY -eq '1') { '--verify-only' } else { 'install' }
+        & $python -E -s (Join-Path $tmp.FullName 'manage.py') $action
         if ($LASTEXITCODE) { throw 'ZweiScreen setup failed.' }
     } finally {
         Remove-Item -LiteralPath $tmp.FullName -Recurse -Force

@@ -456,6 +456,7 @@ def install(tmp, verify=False):
     path = verified(tmp, version, archive(version))
     if verify:
         validate(path, SYSTEM, version)
+        print(f"Verified {archive(version)}")
         return
     if shutil.disk_usage(ROOT).free < 32 << 20:
         raise RuntimeError('Insufficient space to stage the update')
