@@ -36,7 +36,11 @@
         return $file
     }
     try {
-        $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest"
+        $headers = @{}
+        if ($env:ZWEISCREEN_RELEASE_TOKEN) {
+            $headers.Authorization = "Bearer $env:ZWEISCREEN_RELEASE_TOKEN"
+        }
+        $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers $headers
         if ($release.tag_name -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Unexpected release tag.' }
         $version = $release.tag_name.Substring(1)
         $base = "https://github.com/$repo/releases/download/v$version"

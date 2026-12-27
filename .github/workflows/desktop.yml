@@ -31,6 +31,8 @@ jobs:
       - name: Verify Windows setup against the published release
         if: runner.os == 'Windows'
         shell: powershell
+        env:
+          ZWEISCREEN_RELEASE_TOKEN: ${{ github.token }}
         run: |
           $script = Get-Content -Raw setup.ps1
           [void][scriptblock]::Create($script)
