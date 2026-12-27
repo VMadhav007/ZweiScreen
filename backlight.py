@@ -34,8 +34,15 @@ def windows_level(value=None):
         control = next(p for p in wmi.ExecQuery("SELECT * FROM WmiMonitorBrightnessMethods")
                        if p.InstanceName == panel.InstanceName)
         level = max(1, round(value * 100))
-        if control.WmiSetBrightness(0, level) != 0:
-            raise OSError("Brightness change failed")
+        # Bind by WMI property name rather than relying on COM argument order.
+        method = control.Methods_.Item("WmiSetBrightness")
+        inputs = method.InParameters.SpawnInstance_()
+        inputs.Properties_.Item("Timeout").Value = 0
+        inputs.Properties_.Item("Brightness").Value = level
+        result = control.ExecMethod_("WmiSetBrightness", inputs)
+        status = result.Properties_.Item("ReturnValue").Value
+        if status != 0:
+            raise OSError(f"Brightness change failed (WMI status {status})")
         return level / 100
     finally:
         pythoncom.CoUninitialize()
