@@ -86,15 +86,16 @@ internal fun sharedArtwork(ids: Set<String>, active: Boolean): Map<String, Share
         sources[id] = source
         var aspect by remember { mutableFloatStateOf(1f) }
         val frame = source.frame
-        if (frame == IntSize.Zero) return@key
-        // Avoid a page-sized video texture for each small tile. Keep the full source
-        // aspect so each viewer can apply its own crop without an intermediate copy.
-        val width = with(LocalDensity.current) { maxOf(frame.width.toFloat(), frame.height * aspect).toDp() }
-        Box(M.widthIn(max = width).aspectRatio(aspect).drawWithContent {
-            layer.record { this@drawWithContent.drawContent() }
-            source.recorded = layer.size
-        }) {
-            Artwork(id, active, muted = true, frame = frame, onAspect = { aspect = it })
+        if (frame != IntSize.Zero) {
+            // Avoid a page-sized video texture for each small tile. Keep the full source
+            // aspect so each viewer can apply its own crop without an intermediate copy.
+            val width = with(LocalDensity.current) { maxOf(frame.width.toFloat(), frame.height * aspect).toDp() }
+            Box(M.widthIn(max = width).aspectRatio(aspect).drawWithContent {
+                layer.record { this@drawWithContent.drawContent() }
+                source.recorded = layer.size
+            }) {
+                Artwork(id, active, muted = true, frame = frame, onAspect = { aspect = it })
+            }
         }
     }
     return sources
