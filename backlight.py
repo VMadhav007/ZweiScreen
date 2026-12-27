@@ -1,6 +1,7 @@
 """Control only the computer's integrated panel, independently of DDC/CI."""
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -24,28 +25,39 @@ def linux_level(value=None, root=Path("/sys/class/backlight")):
 
 def windows_level(value=None):
     import pythoncom
-    import win32com.client
     pythoncom.CoInitialize()
     try:
-        wmi = win32com.client.GetObject(r"winmgmts:\\.\root\WMI")
-        panel = next(p for p in wmi.ExecQuery("SELECT * FROM WmiMonitorBrightness") if p.Active)
-        if value is None:
-            return panel.CurrentBrightness / 100
-        control = next(p for p in wmi.ExecQuery("SELECT * FROM WmiMonitorBrightnessMethods")
-                       if p.InstanceName == panel.InstanceName)
-        level = max(1, round(value * 100))
-        # Bind by WMI property name rather than relying on COM argument order.
-        method = control.Methods_.Item("WmiSetBrightness")
-        inputs = method.InParameters.SpawnInstance_()
-        inputs.Properties_.Item("Timeout").Value = 0
-        inputs.Properties_.Item("Brightness").Value = level
-        result = control.ExecMethod_("WmiSetBrightness", inputs)
-        status = result.Properties_.Item("ReturnValue").Value
-        if status != 0:
-            raise OSError(f"Brightness change failed (WMI status {status})")
-        return level / 100
+        return _windows_level(value)
     finally:
         pythoncom.CoUninitialize()
+
+
+def _windows_level(value):
+    import win32com.client
+    wmi = win32com.client.GetObject(r"winmgmts:\\.\root\WMI")
+    panel = next(p for p in wmi.ExecQuery("SELECT * FROM WmiMonitorBrightness") if p.Active)
+    if value is None:
+        return panel.CurrentBrightness / 100
+    control = next(p for p in wmi.ExecQuery("SELECT * FROM WmiMonitorBrightnessMethods")
+                   if p.InstanceName == panel.InstanceName)
+    level = max(1, round(value * 100))
+    # Bind by WMI property name rather than relying on COM argument order.
+    method = control.Methods_.Item("WmiSetBrightness")
+    inputs = method.InParameters.SpawnInstance_()
+    inputs.Properties_.Item("Timeout").Value = 0
+    inputs.Properties_.Item("Brightness").Value = level
+    result = control.ExecMethod_("WmiSetBrightness", inputs)
+    if result is None:
+        # Some Windows drivers apply the change without returning an output object.
+        for _ in range(10):
+            if round(_windows_level(None) * 100) == level:
+                return level / 100
+            time.sleep(0.05)
+        raise OSError("Brightness change could not be confirmed")
+    status = result.Properties_.Item("ReturnValue").Value
+    if status != 0:
+        raise OSError(f"Brightness change failed (WMI status {status})")
+    return level / 100
 
 
 def state(value=None):

@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import backlight
 import deck_layout
@@ -25,6 +25,27 @@ class ControlTests(unittest.TestCase):
         for value in [-.1, 1.1, float("nan"), float("inf")]:
             with self.assertRaises(ValueError):
                 backlight.state(value)
+
+    @patch("backlight.time.sleep")
+    def test_windows_missing_result_requires_readback(self, sleep):
+        client = Mock()
+        wmi = client.GetObject.return_value
+        panel = Mock(Active=True, InstanceName="panel", CurrentBrightness=79)
+        control = Mock(InstanceName="panel")
+        control.ExecMethod_.return_value = None
+        updated = Mock(Active=True, InstanceName="panel", CurrentBrightness=80)
+        with patch.dict("sys.modules", {"win32com": Mock(client=client), "win32com.client": client}):
+            wmi.ExecQuery.side_effect = [[panel], [control], [panel], [updated]]
+            self.assertEqual(backlight._windows_level(.8), .8)
+            control.ExecMethod_.assert_called_once()
+            sleep.assert_called_once()
+            wmi.ExecQuery.side_effect = lambda query: [control] if "Methods" in query else [panel]
+            with self.assertRaisesRegex(OSError, "could not be confirmed"):
+                backlight._windows_level(.8)
+            control.ExecMethod_.return_value = Mock()
+            control.ExecMethod_.return_value.Properties_.Item.return_value.Value = 1
+            with self.assertRaisesRegex(OSError, "WMI status 1"):
+                backlight._windows_level(.8)
 
     @patch("backlight.subprocess.run")
     def test_linux_panel(self, run):
