@@ -549,9 +549,35 @@ def install(tmp, verify=False):
 
 def uninstall(meta, purge):
     stop()
-    integrate(meta, True)
+    runtime = APP
+    if WIN:
+        # The bridge can remove its running marker before Windows releases
+        # its working directory. Claim the folder before deleting anything.
+        if Path.cwd().is_relative_to(APP):
+            os.chdir(ROOT)
+        runtime = ROOT / f'.uninstall-{time.time_ns()}'
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                APP.rename(runtime)
+                break
+            except OSError as exc:
+                if getattr(exc, 'winerror', None) not in (5, 32, 33):
+                    raise
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(
+                        f'Windows still has {APP} open. Close apps or terminals using '
+                        'that folder and retry uninstall. No files were removed.') from exc
+                time.sleep(.1)
+        try:
+            subprocess.run([python(meta), runtime / 'shell_windows.py', 'remove'], check=True)
+        except BaseException:
+            runtime.rename(APP)
+            raise
+    else:
+        integrate(meta, True)
     discard(python(meta).parent.parent)
-    retire(APP)
+    retire(runtime)
     if purge:
         discard(HOME / '.zweiscreen')
         discard(Path(os.getenv('XDG_CACHE_HOME') or HOME / '.cache') / 'phonedeck/lyrics-v1')
