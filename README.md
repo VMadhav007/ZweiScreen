@@ -22,9 +22,9 @@ Open your PC’s guide and paste one command. Setup can install the Android app 
 
 ### Manual downloads
 
-[![Download Windows ZIP](https://img.shields.io/badge/Download%20Windows%20ZIP-1265B0?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-windows-1.7.20.zip) [![Download Linux ZIP](https://img.shields.io/badge/Download%20Linux%20ZIP-994016?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-linux-1.7.20.zip) [![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-147450?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.21/ZweiScreen-1.7.21.apk)
+[![Download Windows ZIP](https://img.shields.io/badge/Download%20Windows%20ZIP-1265B0?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-windows-1.7.20.zip) [![Download Linux ZIP](https://img.shields.io/badge/Download%20Linux%20ZIP-994016?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.20/ZweiScreen-Bridge-linux-1.7.20.zip) [![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-147450?style=for-the-badge)](https://github.com/VMadhav007/ZweiScreen/releases/download/v1.7.22/ZweiScreen-1.7.22.apk)
 
-The **Android v1.7.21** APK supports Android 8.0 and later. The Windows and Linux buttons download the **v1.7.20** desktop bridge. [All releases](https://github.com/VMadhav007/ZweiScreen/releases)
+The **Android v1.7.22** APK supports Android 8.0 and later. The Windows and Linux buttons download the **v1.7.20** desktop bridge. [All releases](https://github.com/VMadhav007/ZweiScreen/releases)
 
 **Manual setup and uninstall instructions** · [Windows 10 22H2 or 11 (x64)](docs/windows.md#manual-installation) · [Linux (Debian or Ubuntu)](docs/linux.md#manual-installation)
 

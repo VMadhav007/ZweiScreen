@@ -151,8 +151,8 @@ class DeviceChecks : Instrumentation() {
         }
         val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
         file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
-        android.media.ExifInterface(file.path).apply {
-            setAttribute(android.media.ExifInterface.TAG_ORIENTATION, "6")
+        androidx.exifinterface.media.ExifInterface(file.path).apply {
+            setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, "6")
             saveAttributes()
         }
         val rotated = legacyBitmap(file, 20)

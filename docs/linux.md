@@ -53,6 +53,8 @@ Uninstall the Android app separately. Turn off USB debugging if you no longer ne
 
 ## Manual installation
 
+> **If v1.7.22 gives you trouble**, try [v1.7.20](https://github.com/VMadhav007/ZweiScreen/releases/tag/v1.7.20) using the manual steps below. Use that release’s assets instead of the latest ones. The v1.7.20 APK requires Android 10 or later. On Android 8 or 9, use [v1.7.21](https://github.com/VMadhav007/ZweiScreen/releases/tag/v1.7.21). Android may require uninstalling the newer app first, which deletes local settings and media. Save anything you need before downgrading.
+
 **Only follow these steps if you skipped automatic setup.** These commands are for Debian and Ubuntu. For Fedora, Arch and openSUSE, use [automatic setup](#automatic-setup).
 
 ### 1. Get the app and bridge
