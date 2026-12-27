@@ -548,6 +548,10 @@ def install(tmp, verify=False):
 
 
 def uninstall(meta, purge):
+    if not WIN and UNIT.exists():
+        directory = 'WorkingDirectory=' + str(APP).replace('%', '%%')
+        if directory not in UNIT.read_text().splitlines():
+            raise RuntimeError('Another installation owns the systemd service.')
     stop()
     runtime = APP
     if WIN:

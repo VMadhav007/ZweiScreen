@@ -47,6 +47,9 @@ def linux(remove):
 
     if remove:
         if unit.exists():
+            directory = "WorkingDirectory=" + str(ROOT).replace("%", "%%")
+            if directory not in unit.read_text(encoding="utf-8").splitlines():
+                raise SystemExit("Another installation owns the systemd service.")
             control("disable", "--now", UNIT)
             unit.unlink()
             control("daemon-reload")
