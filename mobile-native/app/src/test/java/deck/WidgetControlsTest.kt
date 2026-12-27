@@ -32,7 +32,8 @@ class WidgetControlsTest {
           {"action":"Wi-Fi","label":"","color":"Dock","x":1,"y":0,"w":1,"h":1,"widgetBackground":"haze"},
           {"action":"PC volume","label":"","color":"Dock","x":2,"y":0,"w":3,"h":1,"widgetBackground":"cherries"}]}]}""")).single()
         assertEquals(listOf("default","haze","cherries"),page.tiles.map { it.widgetBackground })
-        assertEquals(14, widgetWallpapers.size)
+        assertEquals(19, widgetWallpapers.size)
+        for (i in 3..7) assertEquals("bg$i", widgetBackground("CPU", "bg$i"))
         assertEquals("gingham",widgetBackground("CPU","gingham"))
         assertEquals("default",widgetBackground("Next","unknown"))
         for (name in listOf("Media", "Open Media", "Media library", "Now playing", "Open Music",
