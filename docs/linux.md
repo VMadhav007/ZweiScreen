@@ -6,6 +6,17 @@ You’ll need internet access, a phone running Android 8.0 or later and a USB da
 
 **Choose one method** · [Automatic setup](#automatic-setup) · [Manual ZIP installation](#manual-installation)
 
+## What to keep after installation
+
+| Component | Where it lives and what to keep |
+|---|---|
+| Automatic setup | Keep `~/.local/share/ZweiScreen` (default, or `$XDG_DATA_HOME/ZweiScreen` if configured). It contains the bridge, editor and Python environment. You can remove a separate installer download once setup succeeds. |
+| Manual ZIP | Keep the extracted folder in your home directory in place. The bridge and editor run from it. Keep the system packages installed in step 2, including Python and ADB. |
+| Settings, media and pairing | Keep `~/.zweiscreen` across updates. |
+| Android app | Android stores the installed app and its data on the phone. You can delete the downloaded APK after installation. |
+
+Once you see live readings on the phone, you can delete downloaded ZIP archives. Use the uninstall steps for your method before removing an active installation. [See startup entries, caches and monitor profiles](desktop-installation.md#file-locations).
+
 ## Automatic setup
 
 **Recommended for most users.** This installs the bridge, the program that connects your PC to your phone. You can skip the entire manual section.

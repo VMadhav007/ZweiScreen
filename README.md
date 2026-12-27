@@ -14,7 +14,7 @@ You’ll need Android 8.0 or later, a USB data cable and internet access. Choose
 
 ### Automatic setup (recommended)
 
-Open your PC’s guide and paste one command. Setup can install the Android app over USB. If you prefer to install it yourself, skip the phone prompt and use the **Android APK** button below.
+Automatic setup supports **Windows 10 22H2 or 11 (x64)** and **Ubuntu, Debian, Fedora, Arch Linux and openSUSE** with systemd and Python 3.11+ on Linux. Open your PC’s guide and paste one command. Setup can install the Android app over USB. If you prefer to install it yourself, skip the phone prompt and use the **Android APK** button below.
 
 [![Windows setup](https://img.shields.io/badge/Windows%20setup-1265B0?style=for-the-badge)](docs/windows.md#automatic-setup) [![Linux setup](https://img.shields.io/badge/Linux%20setup-994016?style=for-the-badge)](docs/linux.md#automatic-setup)
 
@@ -28,7 +28,9 @@ The **Android v1.7.22** APK supports Android 8.0 and later. The Windows and Linu
 
 **Manual setup and uninstall instructions** · [Windows 10 22H2 or 11 (x64)](docs/windows.md#manual-installation) · [Linux (Debian or Ubuntu)](docs/linux.md#manual-installation)
 
-[Desktop commands and install locations](docs/desktop-installation.md) · [Build Android from source](mobile-native/README.md#build-and-sign)
+**What can I delete?** After checking that the phone connects, you can delete downloaded ZIP and APK files. With automatic setup, keep the installed folder in `%LOCALAPPDATA%\ZweiScreen` on Windows or `~/.local/share/ZweiScreen` by default on Linux. With manual setup, **keep the extracted bridge folder**. The app runs from there.
+
+[Desktop commands and install locations](docs/desktop-installation.md#file-locations) · [Build Android from source](mobile-native/README.md#build-and-sign)
 
 ## Connect your phone
 

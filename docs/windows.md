@@ -4,6 +4,17 @@ You’ll need Windows 10 22H2 or Windows 11 (64-bit), internet access, a phone r
 
 **Choose one method** · [Automatic setup](#automatic-setup) · [Manual ZIP installation](#manual-installation)
 
+## What to keep after installation
+
+| Component | Where it lives and what to keep |
+|---|---|
+| Automatic setup | Keep `%LOCALAPPDATA%\ZweiScreen`. It contains the bridge, editor and Python environment. You can remove a separate installer download once setup succeeds. |
+| Manual ZIP | Keep the extracted folder under Documents in place. The bridge and editor run from it. Keep its `.venv` and the separate `%USERPROFILE%\platform-tools` folder containing ADB. |
+| Settings, media and pairing | Keep `%USERPROFILE%\.zweiscreen` across updates. |
+| Android app | Android stores the installed app and its data on the phone. You can delete the downloaded APK after installation. |
+
+Once you see live readings on the phone, you can delete downloaded ZIP archives. Use the uninstall steps for your method before removing an active installation. [See startup entries, caches and monitor profiles](desktop-installation.md#file-locations).
+
 ## Automatic setup
 
 **Recommended for most users.** This installs the bridge, the program that connects your PC to your phone. You can skip the entire manual section.
